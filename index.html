@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Grana, laboratorio di dithering</title>
+<meta name="claude:search" content="Grana è un software di dithering per immagini e video: si carica un file, si scelgono algoritmo, palette ed effetti e si esporta in PNG, SVG o video. Include error diffusion, Bayer, retini e mezzatinta CMYK in stile retrò. L’interfaccia ha un’estetica hacker glitch: fondo nero, colori acidi e scanline.">
+<link href="https://fonts.googleapis.com/css2?family=Rubik+Glitch&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07070a;--panel:#101016;--ink:#f2f2ee;--hot:#ff2bd6;--cy:#19f0ff;--acid:#f4ff3a;--stage:#050507;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 'Bricolage Grotesque',system-ui,sans-serif}
+header{display:flex;gap:12px;align-items:center;padding:8px 16px}
+h1{margin:0;font-size:28px;font-weight:800;flex:1}
+main{display:grid;grid-template-columns:1fr 320px;gap:12px;padding:0 12px 12px}
+#stage{background:var(--stage);display:flex;align-items:center;justify-content:center;min-height:320px;height:calc(100vh - 80px);position:sticky;top:8px;padding:12px}
+canvas{max-width:100%;max-height:100%;image-rendering:pixelated}
+aside{background:var(--panel);padding:14px}
+label{display:block;margin:8px 0 2px}
+select,input,button{font:inherit;color:var(--ink);background:var(--panel);accent-color:var(--hot)}
+select,input[type=text]{width:100%;padding:6px;border:1px solid var(--ink)}
+input[type=range]{width:100%}
+button{border:2px solid var(--ink);padding:6px 10px;cursor:pointer;margin:4px 4px 0 0;font-weight:800}
+button:hover{border-color:var(--hot);color:var(--hot)}
+h2{font-size:17px;margin:18px 0 0;font-weight:800}
+.fx{display:grid;grid-template-columns:1fr auto;align-items:center}
+#msg{min-height:1.4em;color:var(--hot)}
+@media(max-width:760px){main{grid-template-columns:1fr}#stage{height:55vh;position:static}}
+/* tema hacker glitch */
+body{font-family:'Share Tech Mono',ui-monospace,monospace;background:var(--bg) repeating-linear-gradient(0deg,transparent 0 3px,#ffffff0a 3px 4px)}
+header{border-bottom:2px solid var(--ink);margin-bottom:12px}
+h1{font:400 38px/1.1 'Rubik Glitch',Impact,sans-serif;position:relative;flex:0 0 auto;margin-right:auto;text-shadow:3px 0 var(--hot),-3px 0 var(--cy)}
+h1::after{content:attr(data-t);position:absolute;left:0;top:0;color:var(--acid);clip-path:inset(0 0 100% 0);animation:gl 4s steps(1) infinite}
+@keyframes gl{92%{clip-path:inset(20% 0 55% 0);transform:translateX(6px)}95%{clip-path:inset(65% 0 10% 0);transform:translateX(-5px)}98%{clip-path:inset(0 0 100% 0)}}
+h2{display:table;background:var(--acid);color:#000;padding:0 8px;transform:rotate(-1.5deg);text-transform:uppercase}
+#stage{border:2px solid var(--ink);background:var(--stage) radial-gradient(#ffffff1f 1px,transparent 1px) 0 0/8px 8px;box-shadow:6px 6px 0 var(--hot)}
+aside{border:2px solid var(--ink);box-shadow:6px 6px 0 var(--cy)}
+select,input[type=text]{background:#000;border-color:var(--cy)}
+button{background:#000;text-transform:uppercase;box-shadow:3px 3px 0 var(--hot)}
+button:hover{background:var(--acid);color:#000;border-color:var(--acid)}
+:focus-visible{outline:3px solid var(--acid);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){h1::after{animation:none}}
+</style>
+</head>
+<body>
+<header><h1 data-t="GRANA">GRANA</h1><claude-header></claude-header></header>
+<main>
+<div id="stage"><canvas id="out"></canvas></div>
+<aside>
+<label for="file">Immagine o video (puoi anche trascinarli qui)</label><input type="file" id="file" accept="image/*,video/*">
+<label for="algo">Algoritmo</label><select id="algo"></select>
+<label>Dimensione pixel<input type="range" id="scale" min="1" max="16" value="3"></label>
+<label>Intensità del dithering<input type="range" id="strength" min="0" max="150" value="100"></label>
+<label>Passo del retino<input type="range" id="cell" min="3" max="20" value="6"></label>
+<h2>Immagine</h2>
+<label>Luminosità<input type="range" id="bright" min="-100" max="100" value="0"></label>
+<label>Contrasto<input type="range" id="contrast" min="-60" max="100" value="0"></label>
+<label>Gamma<input type="range" id="gamma" min="0.3" max="3" step="0.05" value="1"></label>
+<h2>Colori</h2>
+<label for="preset">Palette</label><select id="preset"></select>
+<label for="colors">Codici colore (modificabili)</label><input type="text" id="colors">
+<label>Numero di colori da estrarre<input type="range" id="ncol" min="2" max="12" value="4"></label>
+<button id="extract">Estrai palette dall’immagine</button>
+<h2>Effetti, applicati dall’alto</h2><div id="fx"></div>
+<label><input type="checkbox" id="anim"> Anima il dithering</label>
+<h2>Esporta</h2>
+<button id="png">Salva PNG</button><button id="svg">Salva SVG</button><button id="rec">Registra video</button>
+<p id="msg" role="status"></p>
+</aside>
+</main>
+<script>
+const $=id=>document.getElementById(id),val=id=>+$(id).value,say=t=>$('msg').textContent=t;
+const src=document.createElement('canvas'),small=document.createElement('canvas'),out=$('out');
+let media,video=null,frame=0,dirty=true,rec=null,last=0,dl=null;
+if(window.claude)window.claude.use('downloads').then(x=>dl=x);
+// error diffusion: [divisore, riga corrente (x+1..), righe sotto (x-2..)]
+const K={'Floyd-Steinberg':[16,[7],[0,3,5,1]],'False Floyd':[8,[3],[0,0,3,2]],'Atkinson':[8,[1,1],[0,1,1,1],[0,0,1]],'Jarvis':[48,[7,5],[3,5,7,5,3],[1,3,5,3,1]],'Stucki':[42,[8,4],[2,4,8,4,2],[1,2,4,2,1]],'Burkes':[32,[8,4],[2,4,8,4,2]],'Sierra':[32,[5,3],[2,4,5,4,2],[0,2,3,2]],'Sierra Lite':[4,[2],[0,1,1]]};
+const bayer=n=>n==1?[[0]]:(m=>{const h=m.length;return[...Array(h*2)].map((_,y)=>[...Array(h*2)].map((_,x)=>4*m[y%h][x%h]+[[0,2],[3,1]][y/h|0][x/h|0]))})(bayer(n/2));
+const TAU=Math.PI*2,rot=(x,y,a)=>[x*Math.cos(a)+y*Math.sin(a),y*Math.cos(a)-x*Math.sin(a)];
+const dot=(x,y,a,s)=>{const[u,v]=rot(x,y,a);return .5+(Math.cos(TAU*u/s)+Math.cos(TAU*v/s))/4};
+const hash=(x,y)=>{const n=Math.sin(x*12.9898+y*78.233)*43758.5453;return n-Math.floor(n)};
+const T={};
+for(const n of[2,4,8]){const m=bayer(n);T[`Bayer ${n}×${n}`]=(x,y)=>(m[y%n][x%n]+.5)/(n*n)}
+Object.assign(T,{'Retino a punti':(x,y,s)=>dot(x,y,.785,s),'Retino a linee':(x,y,s)=>.5+Math.cos(TAU*rot(x,y,.785)[1]/s)/2,'Onde':(x,y,s)=>.5+Math.sin(TAU*y/s+2*Math.sin(x/s))/2,'Rumore':hash,'Soglia netta':()=>.5});
+[...Object.keys(K),...Object.keys(T),'Mezzatinta CMYK'].forEach(n=>$('algo').add(new Option(n)));
+const PAL={'Bianco e nero':'#000000 #ffffff','Quattro grigi':'#000000 #555555 #aaaaaa #ffffff','Verdi da console':'#0f380f #306230 #8bac0f #9bbc0f','CGA':'#000000 #55ffff #ff55ff #ffffff','Seppia':'#2b1b12 #8a5a3b #e8d3ad','Notte':'#10143a #e8326e #f6e7c1','Neon':'#050507 #ff2bd6 #19f0ff #f4ff3a'};
+Object.keys(PAL).forEach(n=>$('preset').add(new Option(n)));
+$('preset').onchange=()=>{$('colors').value=PAL[$('preset').value];dirty=true};$('preset').onchange();
+const hex=c=>'#'+[0,1,2].map(i=>c[i].toString(16).padStart(2,'0')).join('');
+const pal=()=>($('colors').value.match(/[0-9a-f]{6}/gi)||['000000','ffffff']).map(h=>[0,2,4].map(i=>parseInt(h.substr(i,2),16)));
+function near(P,r,g,b){let best,d=Infinity;for(const c of P){const e=.3*(r-c[0])**2+.59*(g-c[1])**2+.11*(b-c[2])**2;if(e<d){d=e;best=c}}return best}
+const FX=[
+{n:'Bagliore',a:0,run(o,W,H,a){o.save();o.globalCompositeOperation='lighter';o.globalAlpha=a/100;o.filter=`blur(${a/8+2}px)`;o.drawImage(out,0,0);o.restore()}},
+{n:'Aberrazione cromatica',a:0,run(o,W,H,a){const s=Math.ceil(a/5)*4,I=o.getImageData(0,0,W,H),D=I.data,S=D.slice();for(let p=0;p<D.length;p+=4){D[p]=S[p+s]??S[p];D[p+2]=S[p+2-s]??S[p+2]}o.putImageData(I,0,0)}},
+{n:'Glitch a strisce',a:0,run(o,W,H,a,ph){for(let i=0;i<a/4;i++){const y=hash(i,3+ph)*H|0,h=2+hash(i,1+ph)*H/20|0;o.drawImage(out,0,y,W,h,(hash(i,2+ph)-.5)*a*3,y,W,h)}}},
+{n:'Scanline',a:0,run(o,W,H,a){o.fillStyle=`rgba(0,0,0,${a/130})`;for(let y=0;y<H;y+=4)o.fillRect(0,y,W,2)}}];
+function listFx(){$('fx').replaceChildren(...FX.map((f,i)=>{const d=document.createElement('div');d.className='fx';d.innerHTML=`<label>${f.n}<input type="range" min="0" max="100" value="${f.a}"></label><button aria-label="Sposta su ${f.n}">↑</button>`;d.querySelector('input').oninput=e=>f.a=+e.target.value;d.querySelector('button').onclick=()=>{if(i){[FX[i-1],FX[i]]=[FX[i],FX[i-1]];listFx();dirty=true}};return d}))}
+listFx();
+function render(){
+const s=val('scale'),w=Math.max(1,src.width/s|0),h=Math.max(1,src.height/s|0);
+small.width=w;small.height=h;
+const sx=small.getContext('2d',{willReadFrequently:true});sx.drawImage(src,0,0,w,h);
+const img=sx.getImageData(0,0,w,h),d=img.data,c=((100+val('contrast'))/100)**2,g=1/val('gamma'),br=val('bright');
+const lut=Array.from({length:256},(_,i)=>Math.max(0,Math.min(255,(255*(i/255)**g-128)*c+128+br)));
+const buf=Float32Array.from(d,v=>lut[v]);
+const name=$('algo').value,P=pal(),k=K[name],t=T[name],str=val('strength')/100,cell=val('cell'),ph=$('anim').checked?frame:0;
+for(let y=0;y<h;y++){const dir=k&&y&1?-1:1;for(let i=0;i<w;i++){
+const x=dir>0?i:w-1-i,p=(y*w+x)*4,r=buf[p],gr=buf[p+1],b=buf[p+2];
+if(name==='Mezzatinta CMYK'){
+const C=1-r/255,M=1-gr/255,Y=1-b/255,k0=Math.min(C,M,Y),q=1-k0||1,on=(v,a)=>v>dot(x+ph,y,a,cell),black=on(k0,.785);
+d[p]=black||on((C-k0)/q,.262)?0:255;d[p+1]=black||on((M-k0)/q,1.309)?0:255;d[p+2]=black||on((Y-k0)/q,0)?0:255;continue}
+const o=t?(t(x+ph,y+ph,cell)-.5)*255*str:ph?(hash(x+ph,y)-.5)*48:0;
+const n=near(P,r+o,gr+o,b+o);d[p]=n[0];d[p+1]=n[1];d[p+2]=n[2];
+if(k){const er=[r-n[0],gr-n[1],b-n[2]];for(let row=1;row<k.length;row++)k[row].forEach((wt,j)=>{const X=x+(row>1?j-2:j+1)*dir,Yy=y+row-1;if(wt&&X>=0&&X<w&&Yy<h)for(let z=0;z<3;z++)buf[(Yy*w+X)*4+z]+=er[z]*wt*str/k[0]})}
+}}
+sx.putImageData(img,0,0);
+const W=w*s,H=h*s;if(out.width!==W||out.height!==H){out.width=W;out.height=H}
+const o=out.getContext('2d');o.imageSmoothingEnabled=false;o.drawImage(small,0,0,W,H);
+FX.forEach(f=>f.a&&f.run(o,W,H,f.a,ph))}
+function grab(){const c=src.getContext('2d',{willReadFrequently:true});c.fillStyle='#fff';c.fillRect(0,0,src.width,src.height);c.drawImage(media,0,0,src.width,src.height)}
+function fit(el,w,h){const r=Math.min(1,1920/Math.max(w,h));src.width=w*r|0;src.height=h*r|0;media=el;grab();dirty=true}
+async function load(f){if(!f)return;say('');if(video){video.pause();video=null}
+if(f.type.startsWith('video')){const v=document.createElement('video');v.muted=v.loop=v.playsInline=true;v.onloadeddata=()=>{video=v;fit(v,v.videoWidth,v.videoHeight);v.play()};v.onerror=()=>say('Video non leggibile: prova con un MP4 (H.264)');v.src=URL.createObjectURL(f)}
+else try{const b=await createImageBitmap(f);fit(b,b.width,b.height)}catch{say('File non leggibile: usa JPG, PNG o WebP')}}
+$('file').onchange=e=>load(e.target.files[0]);
+addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();load(e.dataTransfer.files[0])});
+addEventListener('input',()=>dirty=true);
+async function save(data,name){try{
+if(window.claude){if(!dl)return say('Salvataggio non disponibile in questa vista');await dl.save({filename:name,data})}
+else{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=name;a.click()}
+say('Salvato: '+name)}catch(e){say(e.code==='declined'?'Salvataggio annullato':'Salvataggio non riuscito, riprova')}}
+$('png').onclick=()=>out.toBlob(b=>save(b,'grana.png'));
+$('svg').onclick=()=>{const w=small.width,h=small.height,d=small.getContext('2d').getImageData(0,0,w,h).data,paths={};
+for(let y=0;y<h;y++)for(let x=0;x<w;){const p=(y*w+x)*4;let n=x+1;while(n<w&&[0,1,2].every(z=>d[(y*w+n)*4+z]===d[p+z]))n++;const col=hex(d.subarray(p,p+3));(paths[col]||=[]).push(`M${x} ${y}h${n-x}v1h${x-n}z`);x=n}
+const body=Object.entries(paths).map(([c,p])=>`<path fill="${c}" d="${p.join('')}"/>`).join('');
+save(new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="${out.width}" height="${out.height}" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges">${body}</svg>`]),'grana.svg')};
+$('rec').onclick=()=>{if(rec)return rec.stop();if(!window.MediaRecorder||!out.captureStream)return say('Questo browser non registra video');
+if(video){video.currentTime=0;video.play()}else $('anim').checked=true;
+const parts=[];rec=new MediaRecorder(out.captureStream(30),{videoBitsPerSecond:16e6});
+rec.ondataavailable=e=>parts.push(e.data);
+rec.onstop=()=>{const type=rec.mimeType;rec=null;$('rec').textContent='Registra video';save(new Blob(parts,{type}),type.includes('mp4')?'grana.mp4':'grana.webm')};
+rec.start();$('rec').textContent='Ferma e salva'};
+$('extract').onclick=()=>{const d=src.getContext('2d').getImageData(0,0,src.width,src.height).data,S=[],step=Math.max(1,d.length/16000|0)*4;
+for(let p=0;p<d.length;p+=step)S.push([d[p],d[p+1],d[p+2]]);
+S.sort((a,b)=>a[0]+a[1]+a[2]-b[0]-b[1]-b[2]);const n=val('ncol');
+let C=Array.from({length:n},(_,i)=>S[(i+.5)*S.length/n|0]);
+for(let it=0;it<8;it++){const sum=C.map(()=>[0,0,0,0]);for(const c of S){const i=C.indexOf(near(C,...c));for(let z=0;z<3;z++)sum[i][z]+=c[z];sum[i][3]++}C=C.map((c,i)=>sum[i][3]?sum[i].slice(0,3).map(v=>Math.round(v/sum[i][3])):c)}
+$('colors').value=C.map(hex).join(' ');dirty=true};
+function loop(t){requestAnimationFrame(loop);const live=(video&&!video.paused)||$('anim').checked;if(!dirty&&!(live&&t-last>66))return;last=t;if(live)frame++;if(video)grab();dirty=false;render()}
+// immagine dimostrativa: una sfera su sfondo sfumato
+const demo=document.createElement('canvas');demo.width=960;demo.height=720;
+const x=demo.getContext('2d');let gd=x.createLinearGradient(0,0,0,720);gd.addColorStop(0,'#222');gd.addColorStop(1,'#ddd');x.fillStyle=gd;x.fillRect(0,0,960,720);
+gd=x.createRadialGradient(390,260,20,480,360,260);gd.addColorStop(0,'#fff');gd.addColorStop(1,'#111');x.fillStyle=gd;x.beginPath();x.arc(480,360,250,0,TAU);x.fill();
+fit(demo,960,720);requestAnimationFrame(loop);
+</script>
+</body>
+</html>
