@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Grana, laboratorio di dithering</title>
-<meta name="claude:search" content="Grana è un software di dithering per immagini e video: si carica un file, si scelgono algoritmo, palette ed effetti e si esporta in PNG, SVG o video. Include error diffusion, Bayer, retini e mezzatinta CMYK in stile retrò. L’interfaccia ha testi in l33t, una griglia di croci che ruotano, riquadri arrotondati e colori giallo acido e nero, invertibili. Ogni cursore accetta anche un valore scritto.">
+<meta name="claude:search" content="Grana è un software di dithering per immagini e video: si carica un file, si scelgono algoritmo, palette ed effetti e si esporta in PNG, SVG o video. Include error diffusion, Bayer, retini e mezzatinta CMYK in stile retrò. L’interfaccia ha il titolo in l33t, una griglia di croci che ruotano, riquadri arrotondati e colori giallo acido e nero, invertibili. I colori del dithering si scelgono a piacere oppure si mantengono quelli dell’immagine. Ogni cursore accetta anche un valore scritto.">
 <link href="https://fonts.googleapis.com/css2?family=Jura:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--paper:#cdf904;--ink:#000;--band-bg:#000;--band-ink:#cdf904;--bg:var(--paper);--panel:var(--paper);--stage:var(--paper);--hot:var(--ink);--gl:color-mix(in srgb,var(--ink) 9%,transparent);--gp:color-mix(in srgb,var(--ink) 40%,transparent);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -47,6 +47,7 @@ input[type=range]{appearance:none;display:block;clear:both;height:16px;margin:4p
 input[type=range]::-webkit-slider-thumb{appearance:none;width:14px;height:14px;background:var(--paper);border:2px solid var(--ink)}
 input[type=range]::-moz-range-thumb{width:10px;height:10px;border-radius:0;background:var(--paper);border:2px solid var(--ink)}
 #info{margin-top:4px;font-size:13px;letter-spacing:.04em}
+input[type=color]{float:right;width:48px;height:26px;padding:0;border:1px solid var(--ink);border-radius:6px;background:var(--paper);cursor:pointer}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 #grid{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background-image:linear-gradient(var(--gl) 1px,transparent 1px),linear-gradient(90deg,var(--gl) 1px,transparent 1px);background-size:var(--cell,56px) var(--cell,56px);-webkit-mask-image:radial-gradient(ellipse 75% 70% at 50% 45%,#000 20%,rgba(0,0,0,.14) 100%);mask-image:radial-gradient(ellipse 75% 70% at 50% 45%,#000 20%,rgba(0,0,0,.14) 100%)}
 #grid i{position:absolute;width:12px;height:12px;margin:-5.5px 0 0 -5.5px;color:var(--gp);transition:transform .6s cubic-bezier(.2,.7,.2,1)}
@@ -58,7 +59,7 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;border-radius:0;backg
 </head>
 <body>
 <div id="grid" aria-hidden="true"></div>
-<header><h1>GR4N4</h1><button class="sw" id="sw" type="button" aria-pressed="false">Switch Palette</button><claude-header></claude-header><p class="role">Dithering engine, 17 algoritmi</p></header>
+<header><h1>GR4N4</h1><button class="sw" id="sw" type="button" aria-pressed="false">5w1tch P4l3tt3</button><claude-header></claude-header><p class="role">Dithering engine, 17 algoritmi</p></header>
 <main>
 <div id="stage"><canvas id="out"></canvas></div>
 <aside><h2>Sorgente</h2>
@@ -73,6 +74,10 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;border-radius:0;backg
 <label>Contrasto<input type="range" id="contrast" min="-60" max="100" value="0"></label>
 <label>Gamma<input type="range" id="gamma" min="0.3" max="3" step="0.05" value="1"></label>
 <h2>Colori</h2>
+<label><input type="checkbox" id="keep"> Mantieni i colori dell’immagine</label>
+<label>Livelli per colore<input type="range" id="levels" min="2" max="16" value="4"></label>
+<label>Colore<input type="color" id="c1" value="#000000"></label>
+<label>Sfondo<input type="color" id="c2" value="#cdf904"></label>
 <label for="preset">Palette</label><select id="preset"></select>
 <label for="colors">Codici colore (modificabili)</label><input type="text" id="colors">
 <label>Numero di colori da estrarre<input type="range" id="ncol" min="2" max="12" value="4"></label>
@@ -101,7 +106,7 @@ Object.assign(T,{'Retino a punti':(x,y,s)=>dot(x,y,.785,s),'Retino a linee':(x,y
 [...Object.keys(K),...Object.keys(T),'Mezzatinta CMYK'].forEach(n=>$('algo').add(new Option(n)));
 const PAL={'Acido':'#000000 #cdf904','Bianco e nero':'#000000 #ffffff','Quattro grigi':'#000000 #555555 #aaaaaa #ffffff','Verdi da console':'#0f380f #306230 #8bac0f #9bbc0f','CGA':'#000000 #55ffff #ff55ff #ffffff','Seppia':'#2b1b12 #8a5a3b #e8d3ad','Notte':'#10143a #e8326e #f6e7c1','Neon':'#050507 #ff2bd6 #19f0ff #f4ff3a'};
 Object.keys(PAL).forEach(n=>$('preset').add(new Option(n)));
-$('preset').onchange=()=>{$('colors').value=PAL[$('preset').value];dirty=true};$('preset').onchange();
+$('preset').onchange=()=>{$('colors').value=PAL[$('preset').value];$('colors').dispatchEvent(new Event('input'));dirty=true};$('preset').onchange();
 const hex=c=>'#'+[0,1,2].map(i=>c[i].toString(16).padStart(2,'0')).join('');
 const pal=()=>($('colors').value.match(/[0-9a-f]{6}/gi)||['000000','ffffff']).map(h=>[0,2,4].map(i=>parseInt(h.substr(i,2),16)));
 function near(P,r,g,b){let best,d=Infinity;for(const c of P){const e=.3*(r-c[0])**2+.59*(g-c[1])**2+.11*(b-c[2])**2;if(e<d){d=e;best=c}}return best}
@@ -110,29 +115,27 @@ const FX=[
 {n:'Aberrazione cromatica',a:0,run(o,W,H,a){const s=Math.ceil(a/5)*4,I=o.getImageData(0,0,W,H),D=I.data,S=D.slice();for(let p=0;p<D.length;p+=4){D[p]=S[p+s]??S[p];D[p+2]=S[p+2-s]??S[p+2]}o.putImageData(I,0,0)}},
 {n:'Glitch a strisce',a:0,run(o,W,H,a,ph){for(let i=0;i<a/4;i++){const y=hash(i,3+ph)*H|0,h=2+hash(i,1+ph)*H/20|0;o.drawImage(out,0,y,W,h,(hash(i,2+ph)-.5)*a*3,y,W,h)}}},
 {n:'Scanline',a:0,run(o,W,H,a){o.fillStyle=`rgba(0,0,0,${a/130})`;for(let y=0;y<H;y+=4)o.fillRect(0,y,W,2)}}];
-function listFx(){$('fx').replaceChildren(...FX.map((f,i)=>{const d=document.createElement('div');d.className='fx';d.innerHTML=`<label>${l33t(f.n)}<input type="range" min="0" max="100" value="${f.a}"></label><button aria-label="Sposta su ${f.n}">↑</button>`;d.querySelector('input').oninput=e=>f.a=+e.target.value;const r=d.querySelector('input');r.dataset.u='%';num(r);d.querySelector('button').onclick=()=>{if(i){[FX[i-1],FX[i]]=[FX[i],FX[i-1]];listFx();dirty=true}};return d}))}
-const l33t=s=>s.replace(/[aeio]/gi,c=>({a:'4',e:'3',i:'1',o:'0'})[c.toLowerCase()]);
+function listFx(){$('fx').replaceChildren(...FX.map((f,i)=>{const d=document.createElement('div');d.className='fx';d.innerHTML=`<label>${f.n}<input type="range" min="0" max="100" value="${f.a}"></label><button aria-label="Sposta su ${f.n}">↑</button>`;d.querySelector('input').oninput=e=>f.a=+e.target.value;const r=d.querySelector('input');r.dataset.u='%';num(r);d.querySelector('button').onclick=()=>{if(i){[FX[i-1],FX[i]]=[FX[i],FX[i-1]];listFx();dirty=true}};return d}))}
 function num(r){const t=document.createElement('input'),show=()=>t.value=r.value+(r.dataset.u||'');t.type='text';t.className='num';t.setAttribute('aria-label','Valore');r.addEventListener('input',show);t.onchange=()=>{const v=parseFloat(t.value.replace(',','.'));if(!isNaN(v))r.value=v;r.dispatchEvent(new Event('input',{bubbles:true}))};t.onkeydown=e=>{const d={ArrowUp:1,ArrowDown:-1}[e.key];if(d){e.preventDefault();r.value=+r.value+d*(+r.step||1);r.dispatchEvent(new Event('input',{bubbles:true}))}};show();r.before(t)}
 document.querySelectorAll('input[type=range]').forEach(num);
 listFx();
-document.querySelectorAll('h2,button,.role').forEach(e=>e.textContent=l33t(e.textContent));
-document.querySelectorAll('label').forEach(l=>{const n=l.firstChild;if(n&&n.nodeType===3)n.nodeValue=l33t(n.nodeValue)});
 function render(){
 const L=Math.max(src.width,src.height),s=Math.round(1+(Math.max(1,L/32)-1)*(val('scale')/100)**2),w=Math.ceil(src.width/s),h=Math.ceil(src.height/s);
 small.width=w;small.height=h;small.s=s;
-$('info').textContent=`> 0r1g1n4l3 ${src.width}×${src.height} // bl0cc0 ${s}px // gr1gl14 ${w}×${h}`;
+$('info').textContent=`Originale ${src.width}×${src.height} · blocco ${s}px · griglia ${w}×${h}`;
 const sx=small.getContext('2d',{willReadFrequently:true});sx.drawImage(src,0,0,w,h);
 const img=sx.getImageData(0,0,w,h),d=img.data,c=((100+val('contrast'))/100)**2,g=1/val('gamma'),br=val('bright');
 const lut=Array.from({length:256},(_,i)=>Math.max(0,Math.min(255,(255*(i/255)**g-128)*c+128+br)));
 const buf=Float32Array.from(d,v=>lut[v]);
 const name=$('algo').value,P=pal(),k=K[name],t=T[name],str=val('strength')/100,cell=val('cell'),ph=$('anim').checked?frame:0;
+const keep=$('keep').checked,qq=255/(val('levels')-1),Q=v=>Math.max(0,Math.min(255,Math.round(v/qq)*qq));
 for(let y=0;y<h;y++){const dir=k&&y&1?-1:1;for(let i=0;i<w;i++){
 const x=dir>0?i:w-1-i,p=(y*w+x)*4,r=buf[p],gr=buf[p+1],b=buf[p+2];
 if(name==='Mezzatinta CMYK'){
 const C=1-r/255,M=1-gr/255,Y=1-b/255,k0=Math.min(C,M,Y),q=1-k0||1,on=(v,a)=>v>dot(x+ph,y,a,cell),black=on(k0,.785);
 d[p]=black||on((C-k0)/q,.262)?0:255;d[p+1]=black||on((M-k0)/q,1.309)?0:255;d[p+2]=black||on((Y-k0)/q,0)?0:255;continue}
 const o=t?(t(x+ph,y+ph,cell)-.5)*255*str:ph?(hash(x+ph,y)-.5)*48:0;
-const n=near(P,r+o,gr+o,b+o);d[p]=n[0];d[p+1]=n[1];d[p+2]=n[2];
+const n=keep?[Q(r+o),Q(gr+o),Q(b+o)]:near(P,r+o,gr+o,b+o);d[p]=n[0];d[p+1]=n[1];d[p+2]=n[2];
 if(k){const er=[r-n[0],gr-n[1],b-n[2]];for(let row=1;row<k.length;row++)k[row].forEach((wt,j)=>{const X=x+(row>1?j-2:j+1)*dir,Yy=y+row-1;if(wt&&X>=0&&X<w&&Yy<h)for(let z=0;z<3;z++)buf[(Yy*w+X)*4+z]+=er[z]*wt*str/k[0]})}
 }}
 sx.putImageData(img,0,0);
@@ -160,14 +163,14 @@ $('rec').onclick=()=>{if(rec)return rec.stop();if(!window.MediaRecorder||!out.ca
 if(video){video.currentTime=0;video.play()}else $('anim').checked=true;
 const parts=[];rec=new MediaRecorder(out.captureStream(30),{videoBitsPerSecond:16e6});
 rec.ondataavailable=e=>parts.push(e.data);
-rec.onstop=()=>{const type=rec.mimeType;rec=null;$('rec').textContent=l33t('Registra video');save(new Blob(parts,{type}),type.includes('mp4')?'grana.mp4':'grana.webm')};
-rec.start();$('rec').textContent=l33t('Ferma e salva')};
+rec.onstop=()=>{const type=rec.mimeType;rec=null;$('rec').textContent='Registra video';save(new Blob(parts,{type}),type.includes('mp4')?'grana.mp4':'grana.webm')};
+rec.start();$('rec').textContent='Ferma e salva'};
 $('extract').onclick=()=>{const d=src.getContext('2d').getImageData(0,0,src.width,src.height).data,S=[],step=Math.max(1,d.length/16000|0)*4;
 for(let p=0;p<d.length;p+=step)S.push([d[p],d[p+1],d[p+2]]);
 S.sort((a,b)=>a[0]+a[1]+a[2]-b[0]-b[1]-b[2]);const n=val('ncol');
 let C=Array.from({length:n},(_,i)=>S[(i+.5)*S.length/n|0]);
 for(let it=0;it<8;it++){const sum=C.map(()=>[0,0,0,0]);for(const c of S){const i=C.indexOf(near(C,...c));for(let z=0;z<3;z++)sum[i][z]+=c[z];sum[i][3]++}C=C.map((c,i)=>sum[i][3]?sum[i].slice(0,3).map(v=>Math.round(v/sum[i][3])):c)}
-$('colors').value=C.map(hex).join(' ');dirty=true};
+$('colors').value=C.map(hex).join(' ');$('colors').dispatchEvent(new Event('input'));dirty=true};
 function loop(t){requestAnimationFrame(loop);const live=(video&&!video.paused)||$('anim').checked;if(!dirty&&!(live&&t-last>66))return;last=t;if(live)frame++;if(video)grab();dirty=false;render()}
 // immagine dimostrativa: una sfera su sfondo sfumato
 const demo=document.createElement('canvas');demo.width=960;demo.height=720;
@@ -190,6 +193,9 @@ an.onchange=()=>{const v=Math.round(parseFloat(an.value));if(v>=1&&v<=al.options
 an.onkeydown=e=>{const d={ArrowUp:1,ArrowDown:-1}[e.key];if(d){e.preventDefault();an.value=al.selectedIndex+1+d;an.onchange()}};
 al.addEventListener('change',ashow);ashow();al.previousElementSibling.append(an);
 $('ref').onclick=()=>{al.value='Bayer 4×4';ashow();$('preset').value='Acido';$('preset').onchange();set('scale',22);set('contrast',45);set('bright',0);set('gamma',1);set('strength',100);FX.forEach(f=>f.a=0);FX[2].a=18;listFx();dirty=true};
+const c1=$('c1'),c2=$('c2'),cs=$('colors'),syncPick=()=>{const P=pal();if(P.length===2){c1.value=hex(P[0]);c2.value=hex(P[1])}};
+[c1,c2].forEach(c=>c.addEventListener('input',()=>{cs.value=c1.value+' '+c2.value}));
+cs.addEventListener('input',syncPick);syncPick();
 $('sw').onclick=()=>{const on=root.dataset.palette==='inv';if(on)delete root.dataset.palette;else root.dataset.palette='inv';$('sw').setAttribute('aria-pressed',String(!on))};
 })();
 </script>
