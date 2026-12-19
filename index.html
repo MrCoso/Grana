@@ -108,7 +108,7 @@ input[type=color]{float:right;width:48px;height:26px;padding:0;border:1px solid 
 <script>
 const $=id=>document.getElementById(id),val=id=>+$(id).value,say=t=>$('msg').textContent=t;
 const src=document.createElement('canvas'),small=document.createElement('canvas'),out=$('out');
-let rot=0,media,video=null,frame=0,dirty=true,rec=null,last=0,dl=null;
+let turn=0,media,video=null,frame=0,dirty=true,rec=null,last=0,dl=null;
 if(window.claude)window.claude.use('downloads').then(x=>dl=x);
 // error diffusion: [divisore, riga corrente (x+1..), righe sotto (x-2..)]
 const K={'Floyd-Steinberg':[16,[7],[0,3,5,1]],'False Floyd':[8,[3],[0,0,3,2]],'Atkinson':[8,[1,1],[0,1,1,1],[0,0,1]],'Jarvis':[48,[7,5],[3,5,7,5,3],[1,3,5,3,1]],'Stucki':[42,[8,4],[2,4,8,4,2],[1,2,4,2,1]],'Burkes':[32,[8,4],[2,4,8,4,2]],'Sierra':[32,[5,3],[2,4,5,4,2],[0,2,3,2]],'Sierra Lite':[4,[2],[0,1,1]]};
@@ -174,9 +174,9 @@ sx.putImageData(img,0,0);
 const W=src.width,H=src.height;if(out.width!==W||out.height!==H){out.width=W;out.height=H}
 const o=out.getContext('2d');o.imageSmoothingEnabled=false;o.drawImage(small,0,0,w*s,h*s);
 FX.forEach(f=>f.a&&f.run(o,W,H,f.a,ph))}
-function grab(){const R=rot%2,iw=media.videoWidth||media.width,ih=media.videoHeight||media.height,k=Math.min(1,(media.videoWidth?1920:4096)/Math.max(iw,ih)),W=Math.round((R?ih:iw)*k),H=Math.round((R?iw:ih)*k);
+function grab(){const R=turn%2,iw=media.videoWidth||media.width,ih=media.videoHeight||media.height,k=Math.min(1,(media.videoWidth?1920:4096)/Math.max(iw,ih)),W=Math.round((R?ih:iw)*k),H=Math.round((R?iw:ih)*k);
 if(src.width!==W||src.height!==H){src.width=W;src.height=H}
-const c=src.getContext('2d',{willReadFrequently:true});c.save();c.fillStyle='#fff';c.fillRect(0,0,W,H);c.translate(W/2,H/2);c.rotate(rot*Math.PI/2);c.scale($('fh').checked?-1:1,$('fv').checked?-1:1);c.drawImage(media,-iw*k/2,-ih*k/2,iw*k,ih*k);c.restore()}
+const c=src.getContext('2d',{willReadFrequently:true});c.save();c.fillStyle='#fff';c.fillRect(0,0,W,H);c.translate(W/2,H/2);c.rotate(turn*Math.PI/2);c.scale($('fh').checked?-1:1,$('fv').checked?-1:1);c.drawImage(media,-iw*k/2,-ih*k/2,iw*k,ih*k);c.restore()}
 function fit(el){media=el;grab();dirty=true}
 async function load(f){if(!f)return;say('');if(video){video.pause();video=null}
 if(f.type.startsWith('video')){const v=document.createElement('video');v.muted=v.loop=v.playsInline=true;v.onloadeddata=()=>{video=v;fit(v,v.videoWidth,v.videoHeight);v.play()};v.onerror=()=>say('Video non leggibile: prova con un MP4 (H.264)');v.src=URL.createObjectURL(f)}
@@ -230,8 +230,8 @@ $('ref').onclick=()=>{al.value='Bayer 4×4';ashow();$('preset').value='Acido';$(
 const c1=$('c1'),c2=$('c2'),ui=document.documentElement.style,applyUI=()=>{ui.setProperty('--ink',c1.value);ui.setProperty('--paper',c2.value);ui.setProperty('--band-bg',c1.value);ui.setProperty('--band-ink',c2.value)};
 [c1,c2].forEach(c=>c.addEventListener('input',applyUI));
 ['fh','fv'].forEach(id=>$(id).onchange=()=>{grab();dirty=true});
-$('rot').onclick=()=>{rot=(rot+1)%4;grab();dirty=true};
-$('reset').onclick=()=>{document.querySelectorAll('.adj input[type=range]').forEach(r=>set(r.id,r.defaultValue));['inv','fh','fv'].forEach(id=>$(id).checked=false);rot=0;grab();dirty=true};
+$('rot').onclick=()=>{turn=(turn+1)%4;grab();dirty=true};
+$('reset').onclick=()=>{document.querySelectorAll('.adj input[type=range]').forEach(r=>set(r.id,r.defaultValue));['inv','fh','fv'].forEach(id=>$(id).checked=false);turn=0;grab();dirty=true};
 $('sw').onclick=()=>{[c1.value,c2.value]=[c2.value,c1.value];applyUI();$('sw').setAttribute('aria-pressed',String($('sw').getAttribute('aria-pressed')!=='true'))};
 })();
 </script>
