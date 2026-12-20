@@ -45,6 +45,15 @@ button:hover,button:focus-visible{background:var(--paper);color:var(--ink)}
 input[type=range]{appearance:none;display:block;clear:both;height:16px;margin:4px 0;background:linear-gradient(var(--ink),var(--ink)) center/100% 1px no-repeat}
 input[type=range]::-webkit-slider-thumb{appearance:none;width:14px;height:14px;background:var(--paper);border:2px solid var(--ink)}
 input[type=range]::-moz-range-thumb{width:10px;height:10px;border-radius:0;background:var(--paper);border:2px solid var(--ink)}
+#algname{font-size:18px;font-weight:500;margin:2px 0 6px}
+details.cat{margin:6px 0}
+details.cat>summary{display:flex;justify-content:space-between;align-items:center;cursor:pointer;list-style:none;border:1px solid var(--ink);border-radius:999px;padding:5px 14px;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+details.cat>summary::-webkit-details-marker{display:none}
+details.cat[open]>summary{background:var(--ink);color:var(--paper)}
+details.cat>div{margin:6px 0 2px 12px;border-left:1px solid var(--ink)}
+.chip{display:block;position:relative;width:100%;margin:0;padding:3px 8px 3px 16px;border:0;border-radius:0 6px 6px 0;background:none;color:var(--ink);font-size:15px;letter-spacing:0;text-align:left;text-transform:none}
+.chip::before{content:"";position:absolute;left:0;top:50%;width:9px;height:1px;background:var(--ink)}
+.chip:hover,.chip:focus-visible,.chip[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
 .pk{display:flex;align-items:center;gap:6px;margin:0;font-size:14px}
 .pk input[type=color]{float:none}
 #info{margin-top:4px;font-size:13px;letter-spacing:.04em}
@@ -65,8 +74,7 @@ input[type=color]{float:right;width:48px;height:26px;padding:0;border:1px solid 
 <div id="stage"><canvas id="out"></canvas></div>
 <aside><h2>Sorgente</h2>
 <label for="file">Immagine o video (puoi anche trascinarli qui)</label><input type="file" id="file" accept="image/*,video/*">
-<label for="algo">Algoritmo</label><select id="algo"></select>
-<button id="ref" type="button">Stile di riferimento</button>
+<label for="algo">Algoritmo</label><select id="algo" hidden></select><div id="algname"></div><button id="ref" type="button">Stile di riferimento</button><div id="algolist"></div>
 <label>Dimensione pixel<input type="range" id="scale" data-u="%" min="0" max="100" value="30"></label><div id="info"></div>
 <label>Intensità del dithering<input type="range" id="strength" data-u="%" min="0" max="150" value="100"></label>
 <label>Passo del retino<input type="range" id="cell" data-u="px" min="3" max="20" value="6"></label>
@@ -147,7 +155,15 @@ Object.assign(T,{'Retino a punti':(x,y,s)=>dot(x,y,.785,s),'Retino a linee':(x,y
 for(const n in DATA.ord){const[mw,mh,m]=DATA.ord[n],lo=Math.min(...m),hi=Math.max(...m);T[n]=(x,y)=>(m[(y%mh)*mw+(x%mw)]-lo+.5)/(hi-lo+1)}
 T['Variable 4×4']=(x,y)=>.5+DATA.var[0][(x&3)+((y&3)<<2)]*17/255;T['Variable 2×2']=(x,y)=>.5+DATA.var[1][(x&1)+((y&1)<<1)]*85/255;
 T['Interleaved Gradient']=(x,y)=>{const a=.06711056*x+.00583715*y,v=52.9829189*(a-Math.floor(a));return v-Math.floor(v)};
-[...Object.keys(K),...Object.keys(T),...Object.keys(PT),...Object.keys(DD),'Ostromoukhov','Zhou-Fang','Kacker-Allebach (in ordine)','Kacker-Allebach (casuale)','Mezzatinta CMYK'].forEach(n=>$('algo').add(new Option(n)));
+const NAMES=[...Object.keys(K),...Object.keys(T),...Object.keys(PT),...Object.keys(DD),'Ostromoukhov','Zhou-Fang','Kacker-Allebach (in ordine)','Kacker-Allebach (casuale)','Mezzatinta CMYK'];
+const RET=['Retino a punti','Retino a linee','Onde','Mezzatinta CMYK'];
+const CATS=[['Error diffusion',n=>n in K],['Error diffusion variabile',n=>n==='Ostromoukhov'||n==='Zhou-Fang'],['Bayer e variabili',n=>/^(Bayer \d|Variable)/.test(n)],['Punti raggruppati',n=>/Clustered|Central|Balanced|Diagonal Ordered/.test(n)],['ImageMagick',n=>/Imagemagick/.test(n)],['Matrici disperse e rumore',n=>n in T&&!RET.includes(n)&&n!=='Soglia netta'],['Retini e mezzatinte',n=>RET.includes(n)],['Pattern',n=>n in PT],['Dot diffusion',n=>n in DD],['Altri metodi',()=>true]];
+const GROUPS=CATS.map(([c])=>[c,[]]);NAMES.forEach(n=>GROUPS[CATS.findIndex(([,f])=>f(n))][1].push(n));
+GROUPS.forEach(g=>g[1].forEach(n=>$('algo').add(new Option(n))));
+$('algo').value='Floyd Steinberg';
+$('algolist').replaceChildren(...GROUPS.map(([c,list])=>{const d=document.createElement('details'),body=document.createElement('div');d.className='cat';d.name='alg';d.innerHTML=`<summary>${c}<span>${list.length}</span></summary>`;
+list.forEach(n=>{const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=n;b.dataset.n=n;b.onclick=()=>{$('algo').value=n;$('algo').dispatchEvent(new Event('change'));$('algo').dispatchEvent(new Event('input',{bubbles:true}))};body.appendChild(b)});d.appendChild(body);return d}));
+function syncAlgo(){const n=$('algo').value;$('algname').textContent=n;document.querySelectorAll('.chip').forEach(b=>{const on=b.dataset.n===n;b.setAttribute('aria-pressed',on);if(on)b.closest('details').open=true})}
 const PAL={'Acido':'#000000 #cdf904','Bianco e nero':'#000000 #ffffff','Quattro grigi':'#000000 #555555 #aaaaaa #ffffff','Verdi da console':'#0f380f #306230 #8bac0f #9bbc0f','CGA':'#000000 #55ffff #ff55ff #ffffff','Seppia':'#2b1b12 #8a5a3b #e8d3ad','Notte':'#10143a #e8326e #f6e7c1','Neon':'#050507 #ff2bd6 #19f0ff #f4ff3a'};
 Object.keys(PAL).forEach(n=>$('preset').add(new Option(n)));
 $('preset').onchange=()=>{$('colors').value=PAL[$('preset').value];$('colors').dispatchEvent(new Event('input'));dirty=true};$('preset').onchange();
@@ -266,7 +282,7 @@ addEventListener('pointermove',e=>{if(e.pointerType==='touch'||calm)return;const
 addEventListener('pointerdown',e=>{if(calm)return;cells.forEach((el,k)=>{const d=Math.hypot((k%cols)*S-e.clientX,Math.floor(k/cols)*S-e.clientY);if(d<=460)spin(el,180,Math.round(d*2.2),650)})},{passive:true});
 const al=$('algo'),an=document.createElement('input'),set=(id,v)=>{const r=$(id);r.value=v;r.dispatchEvent(new Event('input',{bubbles:true}))};
 an.type='text';an.className='num';an.setAttribute('aria-label','Numero algoritmo');
-const ashow=()=>an.value=(al.selectedIndex+1)+'/'+al.options.length;
+const ashow=()=>{an.value=(al.selectedIndex+1)+'/'+al.options.length;syncAlgo()};
 an.onchange=()=>{const v=Math.round(parseFloat(an.value));if(v>=1&&v<=al.options.length)al.selectedIndex=v-1;ashow();al.dispatchEvent(new Event('input',{bubbles:true}))};
 an.onkeydown=e=>{const d={ArrowUp:1,ArrowDown:-1}[e.key];if(d){e.preventDefault();an.value=al.selectedIndex+1+d;an.onchange()}};
 al.addEventListener('change',ashow);ashow();al.previousElementSibling.append(an);
