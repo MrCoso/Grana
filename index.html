@@ -114,7 +114,7 @@ button:disabled{opacity:.5;cursor:wait}#aimsg a{color:inherit}
 </head>
 <body>
 <div id="grid" aria-hidden="true"></div>
-<header><h1>GR4N4</h1><button class="sw" id="sw" type="button" aria-pressed="false">5w1tch P4l3tt3</button><button id="resetall" type="button">Reset tutto</button><button id="wide" type="button">Allarga pannello</button><label class="pk">Colore<input type="color" id="c1" value="#000000"></label><label class="pk">Sfondo<input type="color" id="c2" value="#cdf904"></label><claude-header></claude-header><p class="role">Dithering engine</p></header>
+<header><h1>GR4N4</h1><button class="sw" id="sw" type="button" aria-pressed="false">5w1tch P4l3tt3</button><button id="resetall" type="button">Reset tutto</button><button id="wide" type="button">Allarga pannello</button><button id="mus" type="button" aria-pressed="false">Avvia musica</button><label class="pk">Colore<input type="color" id="c1" value="#000000"></label><label class="pk">Sfondo<input type="color" id="c2" value="#cdf904"></label><claude-header></claude-header><p class="role">Dithering engine</p></header>
 <main>
 <div id="stage"><canvas id="out"></canvas><canvas id="ants" aria-hidden="true"></canvas></div>
 <aside><div id="grip" aria-hidden="true"></div>
@@ -551,6 +551,45 @@ onMask=()=>{pts=drag=hover=null;requestAnimationFrame(()=>requestAnimationFrame(
 if(window.ResizeObserver){const ro=new ResizeObserver(()=>{place();edges();paint()});ro.observe(out);ro.observe(stage)}
 if(!calm)setInterval(()=>{if(edge.length&&!document.hidden){phase=(phase+7)%8;paint()}},110);
 sync();
+})();
+</script>
+<script>
+// musica di sottofondo in stile keygen: brano originale, sintetizzato qui (nessun file audio)
+(function(){
+function song(SR){const BPM=140,S=Math.round(SR*60/BPM/4),BAR=16,N=S*BAR*32,o=new Float32Array(N),hz=m=>440*2**((m-69)/12);
+const C={Am:[45,0,3,7],C:[48,0,4,7],G:[43,0,4,7],D:[50,0,4,7],F:[41,0,4,7],E:[40,0,4,7]},P1='Am C G D Am C F E'.split(' '),P2='F G Am C F G E E'.split(' '),PR=[...P1,...P1,...P2,...P1];
+const L1='76:3 72:3 69:2 71:2 72:2 74:4|76:6 79:2 76:4 74:2 72:2|74:3 71:3 67:2 71:4 74:4|78:3 76:3 74:2 69:6 0:2|76:3 72:3 69:2 76:2 77:2 79:4|79:6 76:2 84:4 83:2 79:2|81:3 77:3 72:2 77:4 81:4|80:6 76:2 71:4 0:4',L2='81:4 84:2 81:2 77:4 76:4|79:4 83:2 79:2 74:4 71:4|72:2 76:2 81:4 83:2 84:2 88:4|88:6 86:2 84:4 79:4|81:4 84:2 81:2 77:4 81:4|83:4 86:2 83:2 79:4 83:4|80:2 83:2 88:4 86:2 83:2 80:4|83:6 80:2 76:4 0:4';
+// onda quadra con duty variabile; la coda rientra all'inizio, così il giro non ha stacchi
+const pulse=(b,at,len,m,v,duty,dec,vib)=>{let p=0;const f=hz(m)/SR,n=Math.round(len*S*.94);for(let i=0;i<n;i++){const t=i/SR,e=Math.min(1,i/60,(n-i)/200)*(dec?Math.exp(-t*dec):1);p+=f*(vib&&t>.16?1+.007*Math.sin(t*38):1);p%=1;b[(at+i)%N]+=((p<duty?1:-1)-(2*duty-1))*v*e}};
+const tri=(b,at,len,m,v)=>{const f=hz(m)/SR,n=Math.round(len*S*.9);let p=0;for(let i=0;i<n;i++){p=(p+f)%1;b[(at+i)%N]+=(4*Math.abs(p-.5)-1)*v*Math.min(1,i/40,(n-i)/150)}};
+let seed=7;const rnd=()=>((seed=seed*16807%2147483647)/1073741823.5)-1;
+const noise=(b,at,sec,v,hp)=>{const n=sec*SR|0;let q=0;for(let i=0;i<n;i++){const w=rnd(),y=hp?w-q:w;q=w;b[(at+i)%N]+=y*v*Math.exp(-5*i/n)}};
+const kick=(b,at)=>{let p=0;const n=.16*SR|0;for(let i=0;i<n;i++){const t=i/SR;p+=(45+150*Math.exp(-t*38))/SR;b[(at+i)%N]+=Math.sin(p*Math.PI*2)*.5*Math.min(1,(n-i)/300)*Math.exp(-t*9)}};
+const wet=new Float32Array(N);
+for(let b=0;b<32;b++){const[root,...iv]=C[PR[b]],sec=b>>3,B=b*BAR*S;
+for(let q=0;q<16;q++){const at=B+q*S,k=[0,1,2,3,2,1,3,2][q%8],oct=sec===3&&q>7?12:0,nt=root+24+(k<3?iv[k]:12)+oct;pulse(wet,at,1,nt,.085,.25,9);
+if(sec)pulse(o,at,.5,root+36+iv[q%3],.022,.5,20);
+if([0,3,6,8,11,14].includes(q))tri(o,at,2,root-(root>47?12:0)+([3,11].includes(q)?12:0),.3);
+if(q%4===0&&(b||q))kick(o,at);if(q%8===4&&b>1)noise(o,at,.14,.16,false);if(b>3&&q%4===2)noise(o,at,.05,.09,true);else if(sec&&q&1)noise(o,at,.025,.04,true);
+if(b%8===7&&q>11)noise(o,at,.09,.06+.03*(q-11),false)}}
+const lead=(txt,bar,v,d)=>txt.split('|').forEach((l,i)=>{let q=0;l.split(' ').forEach(x=>{const[m,n]=x.split(':').map(Number);if(m)pulse(wet,(bar+i)*BAR*S+q*S,n,m,v,d,1.3,n>3);q+=n})});
+lead(L1,8,.12,.5);lead(L2,16,.12,.375);lead(L1,24,.11,.5);
+const D=3*S,ec=Float32Array.from(wet);for(let k=1,g=.34;k<4;k++,g*=.4)for(let i=0;i<N;i++)ec[(i+k*D)%N]+=wet[i]*g;
+let lp=0;for(let i=0;i<N;i++){const x=Math.tanh((o[i]+ec[i])*1.1);lp+=(x-lp)*.62;o[i]=lp}return o}
+const b=$('mus'),SR=32000;let on=true,ctx=null,gain=null,ready=null,live=false;try{on=localStorage.getItem('grana-musica')!=='0'}catch{}
+const label=()=>{b.textContent=!on?'Musica: off':live?'Musica: on':'Avvia musica';b.setAttribute('aria-pressed',String(on&&live))};
+const make=()=>ready||=new Promise((ok,no)=>{const u=URL.createObjectURL(new Blob([song+';const o=song('+SR+');postMessage(o,[o.buffer])'],{type:'text/javascript'})),w=new Worker(u);w.onmessage=e=>{ok(e.data);w.terminate();URL.revokeObjectURL(u)};w.onerror=no});
+// i browser fanno partire l'audio solo dopo il primo clic o tasto
+async function start(){if(!on)return;const A=window.AudioContext||window.webkitAudioContext;if(!A)return;try{
+if(!ctx){ctx=new A();gain=ctx.createGain();gain.gain.value=0;gain.connect(ctx.destination);const c=ctx;make().then(d=>{const q=c.createBuffer(1,d.length,SR);q.getChannelData(0).set(d);const n=c.createBufferSource();n.buffer=q;n.loop=true;n.connect(gain);n.start();fade()}).catch(()=>{})}
+if(ctx.state!=='running'&&!document.hidden)await ctx.resume();if(ctx.state==='running'&&!live){live=true;stopWait();fade();label()}}catch{}}
+const fade=()=>{gain.gain.cancelScheduledValues(ctx.currentTime);gain.gain.setTargetAtTime(on?.22:0,ctx.currentTime,on?.4:.05)};
+const EV=['pointerdown','pointerup','keydown'],first=e=>{if(!(e.target.closest&&e.target.closest('#mus')))start()},stopWait=()=>EV.forEach(t=>removeEventListener(t,first,true));
+EV.forEach(t=>addEventListener(t,first,true));
+b.onclick=()=>{if(on&&!live)return start();on=!on;try{localStorage.setItem('grana-musica',on?'1':'0')}catch{}label();
+if(on)start().then(()=>{if(live)fade()});else if(ctx){fade();setTimeout(()=>{if(!on)ctx.suspend()},300)}};
+document.addEventListener('visibilitychange',()=>{if(!ctx||!live)return;if(document.hidden)ctx.suspend();else if(on)ctx.resume()});
+label();
 })();
 </script>
 </body>
