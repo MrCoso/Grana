@@ -102,6 +102,7 @@ input[type=color]{float:right;width:48px;height:26px;padding:0;border:1px solid 
 #grid i::before{left:0;right:0;top:50%;height:1px}
 #grid i::after{top:0;bottom:0;left:50%;width:1px}
 @media(prefers-reduced-motion:reduce){#grid i{transition:none}}
+.nd{display:grid;gap:10px}.ni{font-size:12px;letter-spacing:.04em}.nd label.off{opacity:.4}
 /* selezione */
 .tool{background:var(--paper);color:var(--ink)}
 .tool:hover,.tool:focus-visible,.tool[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
@@ -136,14 +137,8 @@ button:disabled{opacity:.5;cursor:wait}#aimsg a{color:inherit}
 <div class="row"><button id="sdel" type="button">Elimina contenuto</button><button id="skeep" type="button">Tieni solo la selezione</button><button id="srest" type="button">Ripristina immagine</button></div></div>
 </div></details>
 <details class="sec" open><summary>Algoritmi</summary><div class="body">
-<div class="grp"><div class="cap">Sovrapposizione</div><div id="nodes"></div><button id="addnode" type="button">Add</button></div>
+<div class="grp"><div class="cap">Sovrapposizione</div><div id="nodes"></div><button id="addnode" type="button">Add</button><div id="info"></div></div>
 <div class="grp"><div class="cap">Algoritmo del nodo attivo</div><label for="algo">Algoritmo</label><select id="algo" hidden></select><div id="algname"></div><div id="algolist"></div></div>
-</div></details>
-<details class="sec" open><summary>Dithering</summary><div class="body">
-<div class="grp"><label>Dimensione pixel<input type="range" id="scale" data-u="%" min="0" max="100" value="30"></label>
-<div id="info"></div></div>
-<label>Intensità del dithering<input type="range" id="strength" data-u="%" min="0" max="150" value="100"></label>
-<label>Passo del retino<input type="range" id="cell" data-u="px" min="3" max="20" value="6"></label>
 </div></details>
 <details class="sec" open><summary>Immagine</summary><div class="body adj">
 <div class="grp"><div class="cap">Luce</div>
@@ -266,25 +261,27 @@ return(x,y)=>KA[map[(((y>>5)%bh+bh)%bh)*bw+((x>>5)%bw+bw)%bw]][(y&31)*32+(x&31)]
 function ddOrder(dd,w,h){const B=dd[0],pos=[...Array(B*B).keys()].sort((a,b)=>dd[1][a]-dd[1][b]),o=[];for(let by=0;by<h;by+=B)for(let bx=0;bx<w;bx+=B)for(const q of pos){const x=bx+q%B,y=by+(q/B|0);if(x<w&&y<h)o.push(y*w+x)}return o}
 function pattern(buf,w,h,pt,d,P){const[tw,th,nt,tl]=pt,ts=tw*th,lm=c=>.3*c[0]+.59*c[1]+.11*c[2],S=[...P].sort((a,b)=>lm(a)-lm(b)),lo=S[0],hi=S[S.length-1];
 for(let p=0;p<d.length;p+=4){d[p]=lo[0];d[p+1]=lo[1];d[p+2]=lo[2]}
-for(let by=0;by+th<=h;by+=th)for(let bx=0;bx+tw<=w;bx+=tw){let best=0,bd=1e9;
-for(let n=0;n<nt;n++){let d1=0,d2=0;for(let ty=0;ty<th;ty++)for(let tx=0;tx<tw;tx++){const p=((by+ty)*w+bx+tx)*4,c=(.3*buf[p]+.59*buf[p+1]+.11*buf[p+2])/255-tl[n*ts+ty*tw+tx];d1+=c;d2+=Math.abs(c)}const dist=Math.abs(d1)+d2;if(dist<bd){bd=dist;best=n}}
-for(let ty=0;ty<th;ty++)for(let tx=0;tx<tw;tx++){const p=((by+ty)*w+bx+tx)*4,c=tl[best*ts+ty*tw+tx]?hi:lo;d[p]=c[0];d[p+1]=c[1];d[p+2]=c[2]}}}
+for(let by=0;by<h;by+=th)for(let bx=0;bx<w;bx+=tw){let best=0,bd=1e9;
+for(let n=0;n<nt;n++){let d1=0,d2=0;for(let ty=0;ty<th;ty++)for(let tx=0;tx<tw;tx++){const p=(Math.min(h-1,by+ty)*w+Math.min(w-1,bx+tx))*4,c=(.3*buf[p]+.59*buf[p+1]+.11*buf[p+2])/255-tl[n*ts+ty*tw+tx];d1+=c;d2+=Math.abs(c)}const dist=Math.abs(d1)+d2;if(dist<bd){bd=dist;best=n}}
+for(let ty=0;ty<th&&by+ty<h;ty++)for(let tx=0;tx<tw&&bx+tx<w;tx++){const p=((by+ty)*w+bx+tx)*4,c=tl[best*ts+ty*tw+tx]?hi:lo;d[p]=c[0];d[p+1]=c[1];d[p+2]=c[2]}}}
 // come pattern(), ma un canale alla volta: mantiene i colori dell'immagine
 function patternRGB(buf,w,h,pt,d){const[tw,th,nt,tl]=pt,ts=tw*th;
 for(let by=0;by<h;by+=th)for(let bx=0;bx<w;bx+=tw)for(let z=0;z<3;z++){let best=0,bd=1e9;
 for(let n=0;n<nt;n++){let d1=0,d2=0;for(let ty=0;ty<th;ty++)for(let tx=0;tx<tw;tx++){const c=buf[(Math.min(h-1,by+ty)*w+Math.min(w-1,bx+tx))*4+z]/255-tl[n*ts+ty*tw+tx];d1+=c;d2+=Math.abs(c)}const q=Math.abs(d1)+d2;if(q<bd){bd=q;best=n}}
 for(let ty=0;ty<th&&by+ty<h;ty++)for(let tx=0;tx<tw&&bx+tx<w;tx++)d[((by+ty)*w+bx+tx)*4+z]=tl[best*ts+ty*tw+tx]?255:0}}
-const LAY=[{alg:'Floyd Steinberg',op:100,mode:'Normale'}];let ACT=0;
-function dith(name,buf,w,h,d){const P=pal(),k=K[name],t=T[name]||(name.startsWith('Kacker')?ka(name,w,h):0),str=val('strength')/100,cell=val('cell'),ph=$('anim').checked?frame:0;
+const newLay=()=>({alg:'Floyd Steinberg',op:100,mode:'Normale',scale:30,str:100,cell:6}),LAY=[newLay()];let ACT=0;
+// L = nodo (intensità e passo propri); m = lato del blocco del nodo in celle della griglia; O = se presente, raccoglie lo scarto applicato a ogni pixel
+function dith(L,buf,w,h,d,m=1,O=null){const name=L.alg,P=pal(),k=K[name],t=T[name]||(name.startsWith('Kacker')?ka(name,w,h):0),str=L.str/100,cell=L.cell,inp=O?Float32Array.from(buf):null,ph=$('anim').checked?frame:0;
 const keep=$('keep').checked,qq=255/(val('levels')-1),Q=v=>Math.max(0,Math.min(255,Math.round(v/qq)*qq));
 const pat=PT[name],dd=DD[name],ost=name==='Ostromoukhov',zf=name==='Zhou-Fang',vd=ost||zf,base=vd?Float32Array.from(buf):null,N=pat?0:w*h,ord=dd?ddOrder(dd,w,h):null;
 if(pat)(keep?patternRGB:pattern)(buf,w,h,pat,d,P);
 for(let j=0;j<N;j++){const y0=(j/w)|0,dir=(k||vd)&&!ord&&y0&1?-1:1,i=j%w;let x=dir>0?i:w-1-i,y=y0;if(ord){x=ord[j]%w;y=(ord[j]/w)|0}
 const p=(y*w+x)*4,r=buf[p],gr=buf[p+1],b=buf[p+2];
 if(name==='Mezzatinta CMYK'){
-const C=1-r/255,M=1-gr/255,Y=1-b/255,k0=Math.min(C,M,Y),q=1-k0||1,on=(v,a)=>v>dot(x+ph,y,a,cell),black=on(k0,.785);
+const C=1-r/255,M=1-gr/255,Y=1-b/255,k0=Math.min(C,M,Y),q=1-k0||1,on=(v,a)=>v>dot((x/m|0)+ph,y/m|0,a,cell),black=on(k0,.785);
 d[p]=black||on((C-k0)/q,.262)?0:255;d[p+1]=black||on((M-k0)/q,1.309)?0:255;d[p+2]=black||on((Y-k0)/q,0)?0:255;continue}
-const o=zf?zfo(base,p,x,y,ph):t?(t(x+ph,y+ph,cell)-.5)*255*str:ph?(hash(x+ph,y)-.5)*48:0;
+const o=zf?zfo(base,p,x,y,ph):t?(t((x/m|0)+ph,(y/m|0)+ph,cell)-.5)*255*str:ph?(hash(x+ph,y)-.5)*48:0;
+if(O){O[p]=r+o-inp[p];O[p+1]=gr+o-inp[p+1];O[p+2]=b+o-inp[p+2]}
 const n=keep?[Q(r+o),Q(gr+o),Q(b+o)]:near(P,r+o,gr+o,b+o);d[p]=n[0];d[p+1]=n[1];d[p+2]=n[2];
 if(k||vd||dd){const er=[r-n[0],gr-n[1],b-n[2]];
 if(k){for(const[tx,ty,wt]of k){const X=x+tx*dir,Yy=y+ty;if(X>=0&&X<w&&Yy<h){const q=(Yy*w+X)*4;buf[q]+=er[0]*wt*str;buf[q+1]+=er[1]*wt*str;buf[q+2]+=er[2]*wt*str}}}
@@ -308,10 +305,22 @@ for(let by=0;by<h;by++)for(let bx=0;bx<w;bx++){let k=0,t=0;for(let j=0;j<n;j++)f
 if(t?k*2>=t&&k:0)I.data[(by*w+bx)*4+3]=255}
 x.putImageData(I,0,0);return MC={c,a:I.data,w,h,sel:lim?SEL:null,era:ERA}}
 function eraCanvas(){if(eraC.of!==ERA){const W=eraC.width=src.width,H=eraC.height=src.height,x=eraC.getContext('2d'),I=x.createImageData(W,H);for(let p=0;p<ERA.length;p++)if(ERA[p])I.data[p*4+3]=255;x.putImageData(I,0,0);eraC.of=ERA}return eraC}
+// un nodo con blocchi di m×m celle: il primo riempie i blocchi, gli altri impongono la loro trama grossa lasciando vedere quella fine sotto
+function layer(L,nb,w,h,m,first){const N=w*h*4;if(m===1)return dith(L,nb,w,h,new Uint8ClampedArray(N));
+if(!first&&(T[L.alg]||L.alg.startsWith('Kacker')||L.alg==='Mezzatinta CMYK'))return dith(L,nb,w,h,new Uint8ClampedArray(N),m);
+const cw=Math.ceil(w/m),ch=Math.ceil(h/m),av=new Float32Array(cw*ch*4),ct=new Float32Array(cw*ch);
+for(let y=0;y<h;y++)for(let x=0;x<w;x++){const p=(y*w+x)*4,k=(y/m|0)*cw+(x/m|0);ct[k]++;for(let z=0;z<3;z++)av[k*4+z]+=nb[p+z]}
+for(let k=0;k<ct.length;k++)for(let z=0;z<3;z++)av[k*4+z]/=ct[k];
+const pt=!!PT[L.alg],a0=pt?Float32Array.from(av):null,O=first||pt?null:new Float32Array(av.length),C=dith(L,av,cw,ch,new Uint8ClampedArray(av.length),1,O),o=new Uint8ClampedArray(N);
+const P=pal(),keep=$('keep').checked,qq=255/(val('levels')-1),Q=v=>Math.max(0,Math.min(255,Math.round(v/qq)*qq));
+for(let y=0;y<h;y++)for(let x=0;x<w;x++){const p=(y*w+x)*4,k=((y/m|0)*cw+(x/m|0))*4;if(first){o[p]=C[k];o[p+1]=C[k+1];o[p+2]=C[k+2];continue}
+const v=[0,1,2].map(z=>nb[p+z]+(pt?(C[k+z]-a0[k+z])*.6:O[k+z])),c=keep?v.map(Q):near(P,v[0],v[1],v[2]);o[p]=c[0];o[p+1]=c[1];o[p+2]=c[2]}
+return o}
 function render(){const ph=$('anim').checked?frame:0;
-const L=Math.max(src.width,src.height),s=Math.round(1+(Math.max(1,L/32)-1)*(val('scale')/100)**2),w=Math.ceil(src.width/s),h=Math.ceil(src.height/s);
+// ogni nodo ha il suo blocco; la griglia di lavoro segue il più fine e gli altri sono suoi multipli, così i pixel combaciano
+const L=Math.max(src.width,src.height),want=LAY.map(l=>Math.round(1+(Math.max(1,L/32)-1)*(l.scale/100)**2)),s=Math.min(...want),mul=want.map(v=>Math.max(1,Math.round(v/s))),w=Math.ceil(src.width/s),h=Math.ceil(src.height/s);
 small.width=w;small.height=h;small.s=s;
-$('info').textContent=`Originale ${src.width}×${src.height} · blocco ${s}px · griglia ${w}×${h}`;
+$('info').textContent=`Originale ${src.width}×${src.height}`;document.querySelectorAll('#nodes .ni').forEach((e,i)=>{if(i<mul.length)e.textContent=`Blocco ${mul[i]*s}px · griglia ${Math.ceil(src.width/(mul[i]*s))}×${Math.ceil(src.height/(mul[i]*s))}`});
 const sx=small.getContext('2d',{willReadFrequently:true});sx.drawImage(src,0,0,w,h);
 const img=sx.getImageData(0,0,w,h),d=img.data,c=((100+val('contrast'))/100)**2,g=1/val('gamma'),br=val('bright');
 const bp=val('blackp')/200,wp=val('whitep')/200,ev=2**val('exposure'),shd=val('shadows')/250,hil=val('highlights')/250,cl=v=>v<0?0:v>255?255:v;
@@ -330,11 +339,11 @@ if(sp){const B2=blur(buf,w,h,1);for(let i=0;i<buf.length;i++)if(i%4<3)buf[i]+=sp
 if(nz)for(let i=0;i<buf.length;i+=4){const n=(hash(i/4,($('anim').checked?frame:0)+9)-.5)*nz*2;buf[i]+=n;buf[i+1]+=n;buf[i+2]+=n}
 // catena: ogni nodo riceve l'immagine già ditherata dal nodo precedente, ci riporta sopra i toni dell'immagine e la dithera di nuovo
 const mixc={Normale:(a,b)=>a+(b-a)*.45,Moltiplica:(a,b)=>a*b/255,Schermo:(a,b)=>255-(255-a)*(255-b)/255,Differenza:(a,b)=>Math.abs(a-b)};
-let prev=dith(LAY[0].alg,Float32Array.from(buf),w,h,new Uint8ClampedArray(d.length));
+let prev=layer(LAY[0],Float32Array.from(buf),w,h,mul[0],true);
 for(let i=1;i<LAY.length;i++){const op=LAY[i].op/100,f=mixc[LAY[i].mode];if(!op)continue;const nb=new Float32Array(d.length);for(let p=0;p<d.length;p+=4)for(let z=0;z<3;z++){const a=prev[p+z];nb[p+z]=a+(f(a,cl(buf[p+z]))-a)*op}
 // stesso algoritmo già usato più su: trama specchiata, altrimenti ricadrebbe identica sulla precedente
 const rip=LAY.slice(0,i).filter(l=>l.op&&l.alg===LAY[i].alg).length,mir=a=>{if(!(rip&3))return a;const m=new a.constructor(a.length);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const p=(y*w+x)*4,q=((rip&2?h-1-y:y)*w+(rip&1?w-1-x:x))*4;for(let z=0;z<4;z++)m[q+z]=a[p+z]}return m};
-prev=mir(dith(LAY[i].alg,mir(nb),w,h,new Uint8ClampedArray(d.length)))}
+prev=mir(layer(LAY[i],mir(nb),w,h,mul[i],false))}
 d.set(prev);
 const BM=blockMask(w,h,s);for(let p=3;p<d.length;p+=4)d[p]=BM?BM.a[p]:255;
 sx.putImageData(img,0,0);
@@ -413,15 +422,18 @@ const nodes=$('nodes'),MODES=['Normale','Moltiplica','Schermo','Differenza'],FX0
 function wires(){const svg=nodes.querySelector('svg'),R=nodes.getBoundingClientRect();if(!svg||!R.width)return;const els=[...nodes.children].filter(e=>e.tagName!=='svg'),ctr=el=>{const r=el.getBoundingClientRect();return[r.left+r.width/2-R.left,r.top+r.height/2-R.top]};let p='';
 for(let k=0;k<els.length-1;k++){const a=els[k].querySelector('.sk.out'),b=els[k+1].querySelector('.sk.in');if(!a||!b)continue;const[x1,y1]=ctr(a),[x2,y2]=ctr(b);p+=`<path d="M${x1} ${y1}C${x1+60} ${y1},${x2-60} ${y2},${x2} ${y2}"/>`}svg.innerHTML=p}
 function drawNodes(){nodes.replaceChildren();nodes.append(document.createElementNS('http://www.w3.org/2000/svg','svg'),mk('div','gio','Immagine<i class="sk out"></i>'));
-LAY.forEach((l,i)=>{const n=mk('div','node'+(i===ACT?' active':'')+(i?'':' base'),`<i class="sk in"></i><i class="sk out"></i><div class="nh"><span class="nn">${i+1}</span><span>Dithering</span>${LAY.length>1?'<button class="nx" type="button" aria-label="Rimuovi">×</button>':''}</div><div class="nb"><div class="na"></div><div class="nf"><label>Quantità<input type="range" min="0" max="100" value="${l.op}" data-u="%"></label><label>Fusione<select class="nm">${MODES.map(m=>`<option${m===l.mode?' selected':''}>${m}</option>`).join('')}</select></label></div></div>`);
+LAY.forEach((l,i)=>{const n=mk('div','node'+(i===ACT?' active':'')+(i?'':' base'),`<i class="sk in"></i><i class="sk out"></i><div class="nh"><span class="nn">${i+1}</span><span>Dithering</span>${LAY.length>1?'<button class="nx" type="button" aria-label="Rimuovi">×</button>':''}</div><div class="nb"><div class="na"></div><div class="nd"><label>Dimensione pixel<input type="range" data-k="scale" data-u="%" min="0" max="100" value="${l.scale}"></label><div class="ni"></div><label>Intensità<input type="range" data-k="str" data-u="%" min="0" max="150" value="${l.str}"></label><label>Passo del retino<input type="range" data-k="cell" data-u="px" min="3" max="20" value="${l.cell}"></label></div><div class="nf"><label>Quantità<input type="range" min="0" max="100" value="${l.op}" data-u="%"></label><label>Fusione<select class="nm">${MODES.map(m=>`<option${m===l.mode?' selected':''}>${m}</option>`).join('')}</select></label></div></div>`);
 n.dataset.i=i;n.querySelector('.na').textContent=l.alg;
-const r=n.querySelector('input');num(r);r.addEventListener('input',()=>{l.op=+r.value;dirty=true});
+const r=n.querySelector('.nf input');num(r);r.addEventListener('input',()=>{l.op=+r.value;dirty=true});
+n.querySelectorAll('.nd input[type=range]').forEach(q=>{const k=q.dataset.k;num(q);q.addEventListener('input',()=>{l[k]=+q.value;dirty=true});
+// attivi solo dove l'algoritmo li usa
+if((k==='cell'&&!RET.includes(l.alg))||(k==='str'&&(l.alg in PT||l.alg==='Mezzatinta CMYK'))){const b=q.parentElement;b.classList.add('off');b.title='Non usato da questo algoritmo';b.querySelectorAll('input').forEach(e=>e.disabled=true)}});
 n.querySelector('.nm').onchange=e=>{l.mode=e.target.value;dirty=true};
 n.addEventListener('pointerdown',()=>{if(ACT!==i)setAct(i)});
 n.querySelector('.nh').addEventListener('pointerdown',e=>startDrag(e,n,i));
 const x=n.querySelector('.nx');if(x)x.onclick=()=>{LAY.splice(i,1);ACT=Math.min(ACT,LAY.length-1);syncAct();drawNodes();dirty=true};
 nodes.append(n)});
-nodes.append(mk('div','gio','Risultato<i class="sk in"></i>'));requestAnimationFrame(wires)}
+nodes.append(mk('div','gio','Risultato<i class="sk in"></i>'));dirty=true;requestAnimationFrame(wires)}
 function syncAct(){$('algo').value=LAY[ACT].alg;ashow()}
 function setAct(i){ACT=i;syncAct();nodes.querySelectorAll('.node').forEach((n,k)=>n.classList.toggle('active',k===i))}
 function startDrag(e,card,i){if(e.button!==0||e.target.closest('button'))return;e.preventDefault();const y0=e.clientY;let tgt=null,moved=false;
@@ -429,12 +441,12 @@ const mv=ev=>{if(!moved&&Math.abs(ev.clientY-y0)<4)return;moved=true;card.classL
 const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);if(moved&&tgt){const j=+tgt.dataset.i;[LAY[i],LAY[j]]=[LAY[j],LAY[i]];ACT=ACT===i?j:ACT===j?i:ACT;dirty=true}drawNodes()};
 addEventListener('pointermove',mv);addEventListener('pointerup',up)}
 $('algo').addEventListener('input',()=>{LAY[ACT].alg=$('algo').value;drawNodes()});
-$('addnode').onclick=()=>{LAY.push({alg:LAY[ACT].alg,op:100,mode:'Normale'});ACT=LAY.length-1;syncAct();drawNodes();dirty=true};
+$('addnode').onclick=()=>{LAY.push({...LAY[ACT],op:100,mode:'Normale'});ACT=LAY.length-1;syncAct();drawNodes();dirty=true};
 if(window.ResizeObserver)new ResizeObserver(wires).observe(nodes);addEventListener('resize',wires);
 $('resetall').onclick=()=>{document.querySelectorAll('aside input[type=range][id]').forEach(r=>set(r.id,r.defaultValue));['inv','fh','fv','keep','anim'].forEach(id=>$(id).checked=false);
 FX.splice(0,FX.length,...FX0);FX.forEach(f=>f.a=0);listFx();
 $('preset').value='Acido';$('preset').onchange();c1.value='#000000';c2.value='#cdf904';applyUI();$('sw').setAttribute('aria-pressed','false');
-LAY.splice(0,LAY.length,{alg:'Floyd Steinberg',op:100,mode:'Normale'});ACT=0;syncAct();drawNodes();$('keep').checked=media!==demo;$('only').checked=false;$('contig').checked=true;SEL=ERA=null;HIST=[];turn=0;grab();if(onMask)onMask();dirty=true;say('Tutto azzerato')};
+LAY.splice(0,LAY.length,newLay());ACT=0;syncAct();drawNodes();$('keep').checked=media!==demo;$('only').checked=false;$('contig').checked=true;SEL=ERA=null;HIST=[];turn=0;grab();if(onMask)onMask();dirty=true;say('Tutto azzerato')};
 $('wide').onclick=()=>{const on=$('wide').dataset.w!=='1';$('wide').dataset.w=on?'1':'0';root.style.setProperty('--aw',on?Math.min(680,innerWidth-420)+'px':'340px');$('wide').textContent=on?'Riduci pannello':'Allarga pannello'};
 $('grip').addEventListener('pointerdown',e=>{e.preventDefault();const gp=$('grip');gp.classList.add('on');const mv=ev=>root.style.setProperty('--aw',Math.max(300,Math.min(innerWidth-380,innerWidth-ev.clientX-12))+'px'),up=()=>{gp.classList.remove('on');removeEventListener('pointermove',mv);removeEventListener('pointerup',up)};addEventListener('pointermove',mv);addEventListener('pointerup',up)});
 syncAct();drawNodes();
