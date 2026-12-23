@@ -54,6 +54,43 @@ details.cat>div{margin:6px 0 2px 12px;border-left:1px solid var(--ink)}
 .chip{display:block;position:relative;width:100%;margin:0;padding:3px 8px 3px 16px;border:0;border-radius:0 6px 6px 0;background:none;color:var(--ink);font-size:15px;letter-spacing:0;text-align:left;text-transform:none}
 .chip::before{content:"";position:absolute;left:0;top:50%;width:9px;height:1px;background:var(--ink)}
 .chip:hover,.chip:focus-visible,.chip[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+@media(min-width:761px){main{grid-template-columns:1fr var(--aw,340px)}}
+@media(max-width:760px){#grip,#wide{display:none}}
+aside{position:relative}
+#grip{position:absolute;left:0;top:0;bottom:0;width:10px;cursor:col-resize;z-index:3}
+#grip:hover,#grip.on{background:color-mix(in srgb,var(--ink) 25%,transparent)}
+details.sec{margin-top:24px}
+details.sec:first-of-type{margin-top:0}
+details.sec>summary{display:flex;justify-content:space-between;align-items:center;cursor:pointer;list-style:none;margin:0 -16px;padding:10px 16px;background:var(--band-bg);color:var(--band-ink);border-block:2px solid var(--ink);font:500 15px Jura,sans-serif;letter-spacing:.04em}
+details.sec:first-of-type>summary{border-top:0}
+details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary::after{content:"+"}
+details.sec[open]>summary::after{content:"−"}
+.body{display:grid;gap:20px;padding:16px 0 4px}
+.body label{margin:0}.body button{margin:0}
+.grp{display:grid;gap:12px}
+.cap{font-size:12px;letter-spacing:.08em;text-transform:uppercase;border-bottom:1px solid var(--ink);padding-bottom:4px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+#fx{display:grid;gap:12px}
+#nodes{position:relative;display:grid;gap:34px;padding:4px 26px}
+#nodes svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+#nodes path{fill:none;stroke:var(--ink);stroke-width:2}
+.node{position:relative;border:2px solid var(--ink);border-radius:12px;background:var(--paper);user-select:none}
+.node.active{box-shadow:0 0 0 3px var(--paper),0 0 0 5px var(--ink)}
+.node.over{outline:2px dashed var(--ink);outline-offset:5px}
+.node.drag{pointer-events:none;opacity:.85;z-index:5}
+.nh{display:flex;align-items:center;gap:8px;padding:5px 10px;background:var(--band-bg);color:var(--band-ink);border-radius:9px 9px 0 0;border-bottom:2px solid var(--ink);cursor:grab;touch-action:none;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.nn{font-size:18px;font-weight:700}
+.nx{margin:0 0 0 auto;padding:0 9px;min-width:0;line-height:1.4}
+.nb{display:grid;gap:10px;padding:10px 12px 12px}
+.na{font-size:17px;font-weight:500}
+.nf{display:grid;gap:10px}
+.node.base .nf{display:none}
+.sk{position:absolute;top:11px;width:12px;height:12px;border:2px solid var(--ink);border-radius:50%;background:var(--paper)}
+.sk.in{left:-9px}.sk.out{right:-9px}
+.node.active .sk{background:var(--ink)}
+.gio{position:relative;justify-self:start;border:2px solid var(--ink);border-radius:999px;padding:2px 14px;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.gio .sk{top:50%;margin-top:-8px}
 .pk{display:flex;align-items:center;gap:6px;margin:0;font-size:14px}
 .pk input[type=color]{float:none}
 #info{margin-top:4px;font-size:13px;letter-spacing:.04em}
@@ -69,16 +106,25 @@ input[type=color]{float:right;width:48px;height:26px;padding:0;border:1px solid 
 </head>
 <body>
 <div id="grid" aria-hidden="true"></div>
-<header><h1>GR4N4</h1><button class="sw" id="sw" type="button" aria-pressed="false">5w1tch P4l3tt3</button><label class="pk">Colore<input type="color" id="c1" value="#000000"></label><label class="pk">Sfondo<input type="color" id="c2" value="#cdf904"></label><claude-header></claude-header><p class="role">Dithering engine</p></header>
+<header><h1>GR4N4</h1><button class="sw" id="sw" type="button" aria-pressed="false">5w1tch P4l3tt3</button><button id="resetall" type="button">Reset tutto</button><button id="wide" type="button">Allarga pannello</button><label class="pk">Colore<input type="color" id="c1" value="#000000"></label><label class="pk">Sfondo<input type="color" id="c2" value="#cdf904"></label><claude-header></claude-header><p class="role">Dithering engine</p></header>
 <main>
 <div id="stage"><canvas id="out"></canvas></div>
-<aside><h2>Sorgente</h2>
+<aside><div id="grip" aria-hidden="true"></div>
+<details class="sec" open><summary>Sorgente</summary><div class="body">
 <label for="file">Immagine o video (puoi anche trascinarli qui)</label><input type="file" id="file" accept="image/*,video/*">
-<label for="algo">Algoritmo</label><select id="algo" hidden></select><div id="algname"></div><button id="ref" type="button">Stile di riferimento</button><div id="algolist"></div>
-<label>Dimensione pixel<input type="range" id="scale" data-u="%" min="0" max="100" value="30"></label><div id="info"></div>
+</div></details>
+<details class="sec" open><summary>Algoritmi</summary><div class="body">
+<div class="grp"><div class="cap">Sovrapposizione</div><div id="nodes"></div><button id="addnode" type="button">Add</button></div>
+<div class="grp"><div class="cap">Algoritmo del nodo attivo</div><label for="algo">Algoritmo</label><select id="algo" hidden></select><div id="algname"></div><div id="algolist"></div></div>
+</div></details>
+<details class="sec" open><summary>Dithering</summary><div class="body">
+<div class="grp"><label>Dimensione pixel<input type="range" id="scale" data-u="%" min="0" max="100" value="30"></label>
+<div id="info"></div></div>
 <label>Intensità del dithering<input type="range" id="strength" data-u="%" min="0" max="150" value="100"></label>
 <label>Passo del retino<input type="range" id="cell" data-u="px" min="3" max="20" value="6"></label>
-<h2>Immagine</h2><div class="adj">
+</div></details>
+<details class="sec" open><summary>Immagine</summary><div class="body adj">
+<div class="grp"><div class="cap">Luce</div>
 <label>Esposizione<input type="range" id="exposure" data-u=" EV" min="-3" max="3" step="0.1" value="0"></label>
 <label>Luminosità<input type="range" id="bright" min="-100" max="100" value="0"></label>
 <label>Contrasto<input type="range" id="contrast" min="-60" max="100" value="0"></label>
@@ -87,30 +133,38 @@ input[type=color]{float:right;width:48px;height:26px;padding:0;border:1px solid 
 <label>Luci<input type="range" id="highlights" min="-100" max="100" value="0"></label>
 <label>Punto del nero<input type="range" id="blackp" data-u="%" min="0" max="100" value="0"></label>
 <label>Punto del bianco<input type="range" id="whitep" data-u="%" min="0" max="100" value="0"></label>
+</div>
+<div class="grp"><div class="cap">Colore</div>
 <label>Saturazione<input type="range" id="sat" data-u="%" min="0" max="200" value="100"></label>
 <label>Tonalità<input type="range" id="hue" data-u="°" min="-180" max="180" value="0"></label>
 <label>Temperatura<input type="range" id="temp" min="-100" max="100" value="0"></label>
 <label>Tinta<input type="range" id="tint" min="-100" max="100" value="0"></label>
-<label>Vignettatura<input type="range" id="vig" data-u="%" min="0" max="100" value="0"></label>
+<label><input type="checkbox" id="inv"> Inverti i colori</label></div>
+<div class="grp"><div class="cap">Dettaglio</div>
 <label>Sfocatura<input type="range" id="blur" data-u="px" min="0" max="10" value="0"></label>
 <label>Nitidezza<input type="range" id="sharp" data-u="%" min="0" max="300" value="0"></label>
 <label>Rumore<input type="range" id="noise" data-u="%" min="0" max="100" value="0"></label>
-<label><input type="checkbox" id="inv"> Inverti i colori</label>
-<label><input type="checkbox" id="fh"> Specchia in orizzontale</label>
-<label><input type="checkbox" id="fv"> Specchia in verticale</label>
-<button id="rot" type="button">Ruota di 90°</button><button id="reset" type="button">Azzera immagine</button></div>
-<h2>Colori</h2>
+<label>Vignettatura<input type="range" id="vig" data-u="%" min="0" max="100" value="0"></label>
+</div>
+<div class="grp"><div class="cap">Geometria</div>
+<label><input type="checkbox" id="fh"> Specchia in orizzontale</label><label><input type="checkbox" id="fv"> Specchia in verticale</label>
+<div class="row"><button id="rot" type="button">Ruota di 90°</button></div></div>
+<div class="row"><button id="reset" type="button">Azzera immagine</button></div>
+</div></details>
+<details class="sec" open><summary>Colori</summary><div class="body">
+<div class="grp"><div class="cap">Colori dell’immagine</div>
 <label><input type="checkbox" id="keep"> Mantieni i colori dell’immagine</label>
 <label>Livelli per colore<input type="range" id="levels" min="2" max="16" value="4"></label>
+</div>
+<div class="grp"><div class="cap">Palette</div>
 <label for="preset">Palette</label><select id="preset"></select>
 <label for="colors">Codici colore (modificabili)</label><input type="text" id="colors">
 <label>Numero di colori da estrarre<input type="range" id="ncol" min="2" max="12" value="4"></label>
-<button id="extract">Estrai palette dall’immagine</button>
-<h2>Effetti, applicati dall’alto</h2><div id="fx"></div>
-<label><input type="checkbox" id="anim"> Anima il dithering</label>
-<h2>Esporta</h2>
-<button id="png">Salva PNG</button><button id="svg">Salva SVG</button><button id="rec">Registra video</button>
-<p id="msg" role="status"></p>
+<div class="row"><button id="extract" type="button">Estrai palette dall’immagine</button></div></div>
+</div></details>
+<details class="sec" open><summary>Effetti</summary><div class="body"><div class="cap">Applicati dall’alto verso il basso</div><div id="fx"></div>
+<label><input type="checkbox" id="anim"> Anima il dithering</label></div></details>
+<details class="sec" open><summary>Esporta</summary><div class="body"><div class="row"><button id="png" type="button">Salva PNG</button><button id="svg" type="button">Salva SVG</button><button id="rec" type="button">Registra video</button></div><p id="msg" role="status"></p></div></details>
 </aside>
 </main>
 <!-- Le matrici degli algoritmi derivano da libdither (https://github.com/robertkist/libdither), licenza MIT:
@@ -193,6 +247,25 @@ for(let p=0;p<d.length;p+=4){d[p]=lo[0];d[p+1]=lo[1];d[p+2]=lo[2]}
 for(let by=0;by+th<=h;by+=th)for(let bx=0;bx+tw<=w;bx+=tw){let best=0,bd=1e9;
 for(let n=0;n<nt;n++){let d1=0,d2=0;for(let ty=0;ty<th;ty++)for(let tx=0;tx<tw;tx++){const p=((by+ty)*w+bx+tx)*4,c=(.3*buf[p]+.59*buf[p+1]+.11*buf[p+2])/255-tl[n*ts+ty*tw+tx];d1+=c;d2+=Math.abs(c)}const dist=Math.abs(d1)+d2;if(dist<bd){bd=dist;best=n}}
 for(let ty=0;ty<th;ty++)for(let tx=0;tx<tw;tx++){const p=((by+ty)*w+bx+tx)*4,c=tl[best*ts+ty*tw+tx]?hi:lo;d[p]=c[0];d[p+1]=c[1];d[p+2]=c[2]}}}
+const LAY=[{alg:'Floyd Steinberg',op:100,mode:'Normale'}];let ACT=0;
+function dith(name,buf,w,h,d){const P=pal(),k=K[name],t=T[name]||(name.startsWith('Kacker')?ka(name,w,h):0),str=val('strength')/100,cell=val('cell'),ph=$('anim').checked?frame:0;
+const keep=$('keep').checked,qq=255/(val('levels')-1),Q=v=>Math.max(0,Math.min(255,Math.round(v/qq)*qq));
+const pat=PT[name],dd=DD[name],ost=name==='Ostromoukhov',zf=name==='Zhou-Fang',vd=ost||zf,base=vd?Float32Array.from(buf):null,N=pat?0:w*h,ord=dd?ddOrder(dd,w,h):null;
+if(pat)pattern(buf,w,h,pat,d,P);
+for(let j=0;j<N;j++){const y0=(j/w)|0,dir=(k||vd)&&!ord&&y0&1?-1:1,i=j%w;let x=dir>0?i:w-1-i,y=y0;if(ord){x=ord[j]%w;y=(ord[j]/w)|0}
+const p=(y*w+x)*4,r=buf[p],gr=buf[p+1],b=buf[p+2];
+if(name==='Mezzatinta CMYK'){
+const C=1-r/255,M=1-gr/255,Y=1-b/255,k0=Math.min(C,M,Y),q=1-k0||1,on=(v,a)=>v>dot(x+ph,y,a,cell),black=on(k0,.785);
+d[p]=black||on((C-k0)/q,.262)?0:255;d[p+1]=black||on((M-k0)/q,1.309)?0:255;d[p+2]=black||on((Y-k0)/q,0)?0:255;continue}
+const o=zf?zfo(base,p,x,y,ph):t?(t(x+ph,y+ph,cell)-.5)*255*str:ph?(hash(x+ph,y)-.5)*48:0;
+const n=keep?[Q(r+o),Q(gr+o),Q(b+o)]:near(P,r+o,gr+o,b+o);d[p]=n[0];d[p+1]=n[1];d[p+2]=n[2];
+if(k||vd||dd){const er=[r-n[0],gr-n[1],b-n[2]];
+if(k){for(const[tx,ty,wt]of k){const X=x+tx*dir,Yy=y+ty;if(X>=0&&X<w&&Yy<h){const q=(Yy*w+X)*4;buf[q]+=er[0]*wt*str;buf[q+1]+=er[1]*wt*str;buf[q+2]+=er[2]*wt*str}}}
+else if(vd){const TB=zf?[ZD,ZC]:[OD,OC];for(let z=0;z<3;z++){let px=base[p+z]/255;if(zf&&px>=.5)px=1-px;const iv=Math.min(zf?127:255,Math.max(0,Math.round(px*255))),dv=TB[0][iv]||1;[[1,0],[-1,1],[0,1]].forEach(([tx,ty],m)=>{const X=x+tx*dir,Yy=y+ty;if(X>=0&&X<w&&Yy<h)buf[(Yy*w+X)*4+z]+=er[z]*TB[1][iv*3+m]/dv*str})}}
+else{const B=dd[0],bx=x%B,by=y%B,cur=dd[1][by*B+bx],nb=[];let tot=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const cx=bx+dx,cy=by+dy,X=x+dx,Yy=y+dy;if((dx||dy)&&cx>=0&&cx<B&&cy>=0&&cy<B&&X>=0&&X<w&&Yy>=0&&Yy<h&&dd[1][cy*B+cx]>cur){const wt=dd[2][(dy+1)*3+dx+1];nb.push([X,Yy,wt]);tot+=wt}}
+for(const[X,Yy,wt]of nb){const q=(Yy*w+X)*4;for(let z=0;z<3;z++)buf[q+z]+=er[z]*wt/tot*str}}}
+}
+}
 function render(){
 const L=Math.max(src.width,src.height),s=Math.round(1+(Math.max(1,L/32)-1)*(val('scale')/100)**2),w=Math.ceil(src.width/s),h=Math.ceil(src.height/s);
 small.width=w;small.height=h;small.s=s;
@@ -213,23 +286,11 @@ const bl=val('blur'),sp=val('sharp')/100,nz=val('noise');
 if(bl)buf=blur(buf,w,h,bl);
 if(sp){const B2=blur(buf,w,h,1);for(let i=0;i<buf.length;i++)if(i%4<3)buf[i]+=sp*(buf[i]-B2[i])}
 if(nz)for(let i=0;i<buf.length;i+=4){const n=(hash(i/4,($('anim').checked?frame:0)+9)-.5)*nz*2;buf[i]+=n;buf[i+1]+=n;buf[i+2]+=n}
-const name=$('algo').value,P=pal(),k=K[name],t=T[name]||(name.startsWith('Kacker')?ka(name,w,h):0),str=val('strength')/100,cell=val('cell'),ph=$('anim').checked?frame:0;
-const keep=$('keep').checked,qq=255/(val('levels')-1),Q=v=>Math.max(0,Math.min(255,Math.round(v/qq)*qq));
-const pat=PT[name],dd=DD[name],ost=name==='Ostromoukhov',zf=name==='Zhou-Fang',vd=ost||zf,base=vd?Float32Array.from(buf):null,N=pat?0:w*h,ord=dd?ddOrder(dd,w,h):null;
-if(pat)pattern(buf,w,h,pat,d,P);
-for(let j=0;j<N;j++){const y0=(j/w)|0,dir=(k||vd)&&!ord&&y0&1?-1:1,i=j%w;let x=dir>0?i:w-1-i,y=y0;if(ord){x=ord[j]%w;y=(ord[j]/w)|0}
-const p=(y*w+x)*4,r=buf[p],gr=buf[p+1],b=buf[p+2];
-if(name==='Mezzatinta CMYK'){
-const C=1-r/255,M=1-gr/255,Y=1-b/255,k0=Math.min(C,M,Y),q=1-k0||1,on=(v,a)=>v>dot(x+ph,y,a,cell),black=on(k0,.785);
-d[p]=black||on((C-k0)/q,.262)?0:255;d[p+1]=black||on((M-k0)/q,1.309)?0:255;d[p+2]=black||on((Y-k0)/q,0)?0:255;continue}
-const o=zf?zfo(base,p,x,y,ph):t?(t(x+ph,y+ph,cell)-.5)*255*str:ph?(hash(x+ph,y)-.5)*48:0;
-const n=keep?[Q(r+o),Q(gr+o),Q(b+o)]:near(P,r+o,gr+o,b+o);d[p]=n[0];d[p+1]=n[1];d[p+2]=n[2];
-if(k||vd||dd){const er=[r-n[0],gr-n[1],b-n[2]];
-if(k){for(const[tx,ty,wt]of k){const X=x+tx*dir,Yy=y+ty;if(X>=0&&X<w&&Yy<h){const q=(Yy*w+X)*4;buf[q]+=er[0]*wt*str;buf[q+1]+=er[1]*wt*str;buf[q+2]+=er[2]*wt*str}}}
-else if(vd){const TB=zf?[ZD,ZC]:[OD,OC];for(let z=0;z<3;z++){let px=base[p+z]/255;if(zf&&px>=.5)px=1-px;const iv=Math.min(zf?127:255,Math.max(0,Math.round(px*255))),dv=TB[0][iv]||1;[[1,0],[-1,1],[0,1]].forEach(([tx,ty],m)=>{const X=x+tx*dir,Yy=y+ty;if(X>=0&&X<w&&Yy<h)buf[(Yy*w+X)*4+z]+=er[z]*TB[1][iv*3+m]/dv*str})}}
-else{const B=dd[0],bx=x%B,by=y%B,cur=dd[1][by*B+bx],nb=[];let tot=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const cx=bx+dx,cy=by+dy,X=x+dx,Yy=y+dy;if((dx||dy)&&cx>=0&&cx<B&&cy>=0&&cy<B&&X>=0&&X<w&&Yy>=0&&Yy<h&&dd[1][cy*B+cx]>cur){const wt=dd[2][(dy+1)*3+dx+1];nb.push([X,Yy,wt]);tot+=wt}}
-for(const[X,Yy,wt]of nb){const q=(Yy*w+X)*4;for(let z=0;z<3;z++)buf[q+z]+=er[z]*wt/tot*str}}}
-}
+const rs=LAY.map(l=>dith(l.alg,Float32Array.from(buf),w,h,new Uint8ClampedArray(d.length)));
+const mixc={Normale:(a,b)=>b,Moltiplica:(a,b)=>a*b/255,Schermo:(a,b)=>255-(255-a)*(255-b)/255,Differenza:(a,b)=>Math.abs(a-b)};
+d.set(rs[0]);
+for(let i=1;i<rs.length;i++){const op=LAY[i].op/100,f=mixc[LAY[i].mode],r2=rs[i];for(let p=0;p<d.length;p+=4)for(let z=0;z<3;z++)d[p+z]+=(f(d[p+z],r2[p+z])-d[p+z])*op}
+for(let p=3;p<d.length;p+=4)d[p]=255;
 sx.putImageData(img,0,0);
 const W=src.width,H=src.height;if(out.width!==W||out.height!==H){out.width=W;out.height=H}
 const o=out.getContext('2d');o.imageSmoothingEnabled=false;o.drawImage(small,0,0,w*s,h*s);
@@ -286,13 +347,41 @@ const ashow=()=>{an.value=(al.selectedIndex+1)+'/'+al.options.length;syncAlgo()}
 an.onchange=()=>{const v=Math.round(parseFloat(an.value));if(v>=1&&v<=al.options.length)al.selectedIndex=v-1;ashow();al.dispatchEvent(new Event('input',{bubbles:true}))};
 an.onkeydown=e=>{const d={ArrowUp:1,ArrowDown:-1}[e.key];if(d){e.preventDefault();an.value=al.selectedIndex+1+d;an.onchange()}};
 al.addEventListener('change',ashow);ashow();al.previousElementSibling.append(an);
-$('ref').onclick=()=>{al.value='Bayer 4×4';ashow();$('preset').value='Acido';$('preset').onchange();set('scale',22);set('contrast',45);set('bright',0);set('gamma',1);set('strength',100);FX.forEach(f=>f.a=0);FX[2].a=18;listFx();dirty=true};
 const c1=$('c1'),c2=$('c2'),ui=document.documentElement.style,applyUI=()=>{ui.setProperty('--ink',c1.value);ui.setProperty('--paper',c2.value);ui.setProperty('--band-bg',c1.value);ui.setProperty('--band-ink',c2.value)};
 [c1,c2].forEach(c=>c.addEventListener('input',applyUI));
 ['fh','fv'].forEach(id=>$(id).onchange=()=>{grab();dirty=true});
 $('rot').onclick=()=>{turn=(turn+1)%4;grab();dirty=true};
 $('reset').onclick=()=>{document.querySelectorAll('.adj input[type=range]').forEach(r=>set(r.id,r.defaultValue));['inv','fh','fv'].forEach(id=>$(id).checked=false);turn=0;grab();dirty=true};
 document.querySelector('.role').textContent='Dithering engine, '+$('algo').options.length+' algoritmi';
+const nodes=$('nodes'),MODES=['Normale','Moltiplica','Schermo','Differenza'],FX0=[...FX],mk=(t,c,h)=>{const e=document.createElement(t);e.className=c;e.innerHTML=h;return e};
+function wires(){const svg=nodes.querySelector('svg'),R=nodes.getBoundingClientRect();if(!svg||!R.width)return;const els=[...nodes.children].filter(e=>e.tagName!=='svg'),ctr=el=>{const r=el.getBoundingClientRect();return[r.left+r.width/2-R.left,r.top+r.height/2-R.top]};let p='';
+for(let k=0;k<els.length-1;k++){const a=els[k].querySelector('.sk.out'),b=els[k+1].querySelector('.sk.in');if(!a||!b)continue;const[x1,y1]=ctr(a),[x2,y2]=ctr(b);p+=`<path d="M${x1} ${y1}C${x1+60} ${y1},${x2-60} ${y2},${x2} ${y2}"/>`}svg.innerHTML=p}
+function drawNodes(){nodes.replaceChildren();nodes.append(document.createElementNS('http://www.w3.org/2000/svg','svg'),mk('div','gio','Immagine<i class="sk out"></i>'));
+LAY.forEach((l,i)=>{const n=mk('div','node'+(i===ACT?' active':'')+(i?'':' base'),`<i class="sk in"></i><i class="sk out"></i><div class="nh"><span class="nn">${i+1}</span><span>Dithering</span>${LAY.length>1?'<button class="nx" type="button" aria-label="Rimuovi">×</button>':''}</div><div class="nb"><div class="na"></div><div class="nf"><label>Opacità<input type="range" min="0" max="100" value="${l.op}" data-u="%"></label><label>Fusione<select class="nm">${MODES.map(m=>`<option${m===l.mode?' selected':''}>${m}</option>`).join('')}</select></label></div></div>`);
+n.dataset.i=i;n.querySelector('.na').textContent=l.alg;
+const r=n.querySelector('input');num(r);r.addEventListener('input',()=>{l.op=+r.value;dirty=true});
+n.querySelector('.nm').onchange=e=>{l.mode=e.target.value;dirty=true};
+n.addEventListener('pointerdown',()=>{if(ACT!==i)setAct(i)});
+n.querySelector('.nh').addEventListener('pointerdown',e=>startDrag(e,n,i));
+const x=n.querySelector('.nx');if(x)x.onclick=()=>{LAY.splice(i,1);ACT=Math.min(ACT,LAY.length-1);syncAct();drawNodes();dirty=true};
+nodes.append(n)});
+nodes.append(mk('div','gio','Risultato<i class="sk in"></i>'));requestAnimationFrame(wires)}
+function syncAct(){$('algo').value=LAY[ACT].alg;ashow()}
+function setAct(i){ACT=i;syncAct();nodes.querySelectorAll('.node').forEach((n,k)=>n.classList.toggle('active',k===i))}
+function startDrag(e,card,i){if(e.button!==0||e.target.closest('button'))return;e.preventDefault();const y0=e.clientY;let tgt=null,moved=false;
+const mv=ev=>{if(!moved&&Math.abs(ev.clientY-y0)<4)return;moved=true;card.classList.add('drag');card.style.transform=`translateY(${ev.clientY-y0}px)`;const el=document.elementFromPoint(ev.clientX,ev.clientY),nd=el&&el.closest('.node');nodes.querySelectorAll('.over').forEach(n=>n.classList.remove('over'));tgt=nd&&nd!==card?nd:null;if(tgt)tgt.classList.add('over')};
+const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);if(moved&&tgt){const j=+tgt.dataset.i;[LAY[i],LAY[j]]=[LAY[j],LAY[i]];ACT=ACT===i?j:ACT===j?i:ACT;dirty=true}drawNodes()};
+addEventListener('pointermove',mv);addEventListener('pointerup',up)}
+$('algo').addEventListener('input',()=>{LAY[ACT].alg=$('algo').value;drawNodes()});
+$('addnode').onclick=()=>{LAY.push({alg:LAY[ACT].alg,op:100,mode:'Normale'});ACT=LAY.length-1;syncAct();drawNodes();dirty=true};
+if(window.ResizeObserver)new ResizeObserver(wires).observe(nodes);addEventListener('resize',wires);
+$('resetall').onclick=()=>{document.querySelectorAll('aside input[type=range][id]').forEach(r=>set(r.id,r.defaultValue));['inv','fh','fv','keep','anim'].forEach(id=>$(id).checked=false);
+FX.splice(0,FX.length,...FX0);FX.forEach(f=>f.a=0);listFx();
+$('preset').value='Acido';$('preset').onchange();c1.value='#000000';c2.value='#cdf904';applyUI();$('sw').setAttribute('aria-pressed','false');
+LAY.splice(0,LAY.length,{alg:'Floyd Steinberg',op:100,mode:'Normale'});ACT=0;syncAct();drawNodes();turn=0;grab();dirty=true;say('Tutto azzerato')};
+$('wide').onclick=()=>{const on=$('wide').dataset.w!=='1';$('wide').dataset.w=on?'1':'0';root.style.setProperty('--aw',on?Math.min(680,innerWidth-420)+'px':'340px');$('wide').textContent=on?'Riduci pannello':'Allarga pannello'};
+$('grip').addEventListener('pointerdown',e=>{e.preventDefault();const gp=$('grip');gp.classList.add('on');const mv=ev=>root.style.setProperty('--aw',Math.max(300,Math.min(innerWidth-380,innerWidth-ev.clientX-12))+'px'),up=()=>{gp.classList.remove('on');removeEventListener('pointermove',mv);removeEventListener('pointerup',up)};addEventListener('pointermove',mv);addEventListener('pointerup',up)});
+syncAct();drawNodes();
 $('sw').onclick=()=>{[c1.value,c2.value]=[c2.value,c1.value];applyUI();$('sw').setAttribute('aria-pressed',String($('sw').getAttribute('aria-pressed')!=='true'))};
 })();
 </script>
