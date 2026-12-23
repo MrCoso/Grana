@@ -102,16 +102,38 @@ input[type=color]{float:right;width:48px;height:26px;padding:0;border:1px solid 
 #grid i::before{left:0;right:0;top:50%;height:1px}
 #grid i::after{top:0;bottom:0;left:50%;width:1px}
 @media(prefers-reduced-motion:reduce){#grid i{transition:none}}
+/* selezione */
+.tool{background:var(--paper);color:var(--ink)}
+.tool:hover,.tool:focus-visible,.tool[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+#ants{position:absolute;pointer-events:none;max-width:none;max-height:none;image-rendering:auto}
+#stage.sel{cursor:crosshair;touch-action:none;user-select:none}
+#out.tr{background:repeating-conic-gradient(#bbb 0 25%,#fff 0 50%) 0 0/16px 16px}
+button:disabled{opacity:.5;cursor:wait}#aimsg a{color:inherit}
+#selinfo,.hint{margin:0;font-size:13px;letter-spacing:.04em}
 </style>
 </head>
 <body>
 <div id="grid" aria-hidden="true"></div>
 <header><h1>GR4N4</h1><button class="sw" id="sw" type="button" aria-pressed="false">5w1tch P4l3tt3</button><button id="resetall" type="button">Reset tutto</button><button id="wide" type="button">Allarga pannello</button><label class="pk">Colore<input type="color" id="c1" value="#000000"></label><label class="pk">Sfondo<input type="color" id="c2" value="#cdf904"></label><claude-header></claude-header><p class="role">Dithering engine</p></header>
 <main>
-<div id="stage"><canvas id="out"></canvas></div>
+<div id="stage"><canvas id="out"></canvas><canvas id="ants" aria-hidden="true"></canvas></div>
 <aside><div id="grip" aria-hidden="true"></div>
 <details class="sec" open><summary>Sorgente</summary><div class="body">
 <label for="file">Immagine o video (puoi anche trascinarli qui)</label><input type="file" id="file" accept="image/*,video/*">
+</div></details>
+<details class="sec" open><summary>Selezione</summary><div class="body">
+<div class="grp"><div class="cap">Sfondo automatico (IA)</div><div class="row"><button id="aibg" type="button">Rimuovi sfondo</button><button id="aisel" type="button">Seleziona soggetto</button></div>
+<p class="hint" id="aimsg" role="status">Al primo uso scarica il modello BiRefNet lite (123–200 MB). Le immagini restano sul tuo computer.</p>
+<div id="aiman" hidden><label for="aifile">Oppure carica il modello (.onnx) dal computer</label><input type="file" id="aifile" accept=".onnx"></div></div>
+<div class="grp"><div class="cap">Strumento</div><div class="row" id="tools"><button class="tool" type="button" data-t="wand" aria-pressed="false">Bacchetta magica</button><button class="tool" type="button" data-t="lasso" aria-pressed="false">Lazo</button><button class="tool" type="button" data-t="poly" aria-pressed="false">Lazo poligonale</button><button class="tool" type="button" data-t="rect" aria-pressed="false">Rettangolo</button><button class="tool" type="button" data-t="ell" aria-pressed="false">Ellisse</button></div>
+<p class="hint" id="toolhint">Scegli uno strumento e usalo sull’immagine.</p></div>
+<div class="grp"><div class="cap">Modalità</div><div class="row" id="smodes"><button class="tool" type="button" data-m="new" aria-pressed="true">Nuova</button><button class="tool" type="button" data-m="add" aria-pressed="false">Aggiungi</button><button class="tool" type="button" data-m="sub" aria-pressed="false">Sottrai</button><button class="tool" type="button" data-m="int" aria-pressed="false">Interseca</button></div>
+<p class="hint">Shift aggiunge, Alt sottrae, Shift+Alt interseca.</p></div>
+<div class="grp"><div class="cap">Bacchetta magica</div><label>Tolleranza<input type="range" id="tol" min="0" max="255" value="32"></label>
+<label><input type="checkbox" id="contig" checked> Solo pixel contigui</label></div>
+<div class="grp"><div class="cap">Selezione</div><div class="row"><button id="sall" type="button">Tutto</button><button id="snone" type="button">Deseleziona</button><button id="sinv" type="button">Inverti</button><button id="sundo" type="button">Annulla</button></div><p id="selinfo" role="status">Nessuna selezione</p></div>
+<div class="grp"><div class="cap">Usa la selezione</div><label><input type="checkbox" id="only"> Dithering solo nella selezione</label>
+<div class="row"><button id="sdel" type="button">Elimina contenuto</button><button id="skeep" type="button">Tieni solo la selezione</button><button id="srest" type="button">Ripristina immagine</button></div></div>
 </div></details>
 <details class="sec" open><summary>Algoritmi</summary><div class="body">
 <div class="grp"><div class="cap">Sovrapposizione</div><div id="nodes"></div><button id="addnode" type="button">Add</button></div>
@@ -247,11 +269,16 @@ for(let p=0;p<d.length;p+=4){d[p]=lo[0];d[p+1]=lo[1];d[p+2]=lo[2]}
 for(let by=0;by+th<=h;by+=th)for(let bx=0;bx+tw<=w;bx+=tw){let best=0,bd=1e9;
 for(let n=0;n<nt;n++){let d1=0,d2=0;for(let ty=0;ty<th;ty++)for(let tx=0;tx<tw;tx++){const p=((by+ty)*w+bx+tx)*4,c=(.3*buf[p]+.59*buf[p+1]+.11*buf[p+2])/255-tl[n*ts+ty*tw+tx];d1+=c;d2+=Math.abs(c)}const dist=Math.abs(d1)+d2;if(dist<bd){bd=dist;best=n}}
 for(let ty=0;ty<th;ty++)for(let tx=0;tx<tw;tx++){const p=((by+ty)*w+bx+tx)*4,c=tl[best*ts+ty*tw+tx]?hi:lo;d[p]=c[0];d[p+1]=c[1];d[p+2]=c[2]}}}
+// come pattern(), ma un canale alla volta: mantiene i colori dell'immagine
+function patternRGB(buf,w,h,pt,d){const[tw,th,nt,tl]=pt,ts=tw*th;
+for(let by=0;by<h;by+=th)for(let bx=0;bx<w;bx+=tw)for(let z=0;z<3;z++){let best=0,bd=1e9;
+for(let n=0;n<nt;n++){let d1=0,d2=0;for(let ty=0;ty<th;ty++)for(let tx=0;tx<tw;tx++){const c=buf[(Math.min(h-1,by+ty)*w+Math.min(w-1,bx+tx))*4+z]/255-tl[n*ts+ty*tw+tx];d1+=c;d2+=Math.abs(c)}const q=Math.abs(d1)+d2;if(q<bd){bd=q;best=n}}
+for(let ty=0;ty<th&&by+ty<h;ty++)for(let tx=0;tx<tw&&bx+tx<w;tx++)d[((by+ty)*w+bx+tx)*4+z]=tl[best*ts+ty*tw+tx]?255:0}}
 const LAY=[{alg:'Floyd Steinberg',op:100,mode:'Normale'}];let ACT=0;
 function dith(name,buf,w,h,d){const P=pal(),k=K[name],t=T[name]||(name.startsWith('Kacker')?ka(name,w,h):0),str=val('strength')/100,cell=val('cell'),ph=$('anim').checked?frame:0;
 const keep=$('keep').checked,qq=255/(val('levels')-1),Q=v=>Math.max(0,Math.min(255,Math.round(v/qq)*qq));
 const pat=PT[name],dd=DD[name],ost=name==='Ostromoukhov',zf=name==='Zhou-Fang',vd=ost||zf,base=vd?Float32Array.from(buf):null,N=pat?0:w*h,ord=dd?ddOrder(dd,w,h):null;
-if(pat)pattern(buf,w,h,pat,d,P);
+if(pat)(keep?patternRGB:pattern)(buf,w,h,pat,d,P);
 for(let j=0;j<N;j++){const y0=(j/w)|0,dir=(k||vd)&&!ord&&y0&1?-1:1,i=j%w;let x=dir>0?i:w-1-i,y=y0;if(ord){x=ord[j]%w;y=(ord[j]/w)|0}
 const p=(y*w+x)*4,r=buf[p],gr=buf[p+1],b=buf[p+2];
 if(name==='Mezzatinta CMYK'){
@@ -266,6 +293,21 @@ else{const B=dd[0],bx=x%B,by=y%B,cur=dd[1][by*B+bx],nb=[];let tot=0;for(let dy=-
 for(const[X,Yy,wt]of nb){const q=(Yy*w+X)*4;for(let z=0;z<3;z++)buf[q+z]+=er[z]*wt/tot*str}}}
 }
 return d}
+// maschere a piena risoluzione (1 byte per pixel di src): SEL = selezione, ERA = parti eliminate
+let SEL=null,ERA=null,HIST=[],XF=null,onMask=null,MC=null;
+const under=document.createElement('canvas'),eraC=document.createElement('canvas');eraC.of=null;
+// porta una maschera dall'orientamento a (rotazione, specchi) all'orientamento b
+function remap(m,a,b){const o=new Uint8Array(b.W*b.H),C=[1,0,-1,0],S=[0,1,0,-1];
+for(let y=0;y<b.H;y++)for(let x=0;x<b.W;x++){const X=x+.5-b.W/2,Y=y+.5-b.H/2;let u=(X*C[b.t]+Y*S[b.t])*b.fh*a.fh,v=(Y*C[b.t]-X*S[b.t])*b.fv*a.fv;
+const q=Math.round(u*C[a.t]-v*S[a.t]+a.W/2-.5),z=Math.round(u*S[a.t]+v*C[a.t]+a.H/2-.5);if(q>=0&&z>=0&&q<a.W&&z<a.H)o[y*b.W+x]=m[z*a.W+q]}return o}
+// maschera sulla griglia dei blocchi: 255 dove si vede il dithering
+function blockMask(w,h,s){const lim=SEL&&$('only').checked;if(!lim&&!ERA)return null;
+if(MC&&MC.sel===(lim?SEL:null)&&MC.era===ERA&&MC.w===w&&MC.h===h)return MC;
+const W=src.width,H=src.height,c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),I=x.createImageData(w,h),n=Math.min(3,s);
+for(let by=0;by<h;by++)for(let bx=0;bx<w;bx++){let k=0,t=0;for(let j=0;j<n;j++)for(let i=0;i<n;i++){const X=bx*s+((i+.5)*s/n|0),Y=by*s+((j+.5)*s/n|0);if(X>=W||Y>=H)continue;const p=Y*W+X;t++;if((!lim||SEL[p])&&!(ERA&&ERA[p]))k++}
+if(t?k*2>=t&&k:0)I.data[(by*w+bx)*4+3]=255}
+x.putImageData(I,0,0);return MC={c,a:I.data,w,h,sel:lim?SEL:null,era:ERA}}
+function eraCanvas(){if(eraC.of!==ERA){const W=eraC.width=src.width,H=eraC.height=src.height,x=eraC.getContext('2d'),I=x.createImageData(W,H);for(let p=0;p<ERA.length;p++)if(ERA[p])I.data[p*4+3]=255;x.putImageData(I,0,0);eraC.of=ERA}return eraC}
 function render(){const ph=$('anim').checked?frame:0;
 const L=Math.max(src.width,src.height),s=Math.round(1+(Math.max(1,L/32)-1)*(val('scale')/100)**2),w=Math.ceil(src.width/s),h=Math.ceil(src.height/s);
 small.width=w;small.height=h;small.s=s;
@@ -294,18 +336,28 @@ for(let i=1;i<LAY.length;i++){const op=LAY[i].op/100,f=mixc[LAY[i].mode];if(!op)
 const rip=LAY.slice(0,i).filter(l=>l.op&&l.alg===LAY[i].alg).length,mir=a=>{if(!(rip&3))return a;const m=new a.constructor(a.length);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const p=(y*w+x)*4,q=((rip&2?h-1-y:y)*w+(rip&1?w-1-x:x))*4;for(let z=0;z<4;z++)m[q+z]=a[p+z]}return m};
 prev=mir(dith(LAY[i].alg,mir(nb),w,h,new Uint8ClampedArray(d.length)))}
 d.set(prev);
-for(let p=3;p<d.length;p+=4)d[p]=255;
+const BM=blockMask(w,h,s);for(let p=3;p<d.length;p+=4)d[p]=BM?BM.a[p]:255;
 sx.putImageData(img,0,0);
 const W=src.width,H=src.height;if(out.width!==W||out.height!==H){out.width=W;out.height=H}
-const o=out.getContext('2d');o.imageSmoothingEnabled=false;o.drawImage(small,0,0,w*s,h*s);
-FX.forEach(f=>f.a&&f.run(o,W,H,f.a,ph))}
+const o=out.getContext('2d');o.imageSmoothingEnabled=false;o.clearRect(0,0,W,H);o.drawImage(small,0,0,w*s,h*s);
+FX.forEach(f=>f.a&&f.run(o,W,H,f.a,ph));
+out.classList.toggle('tr',!!ERA);small.under=null;
+if(BM){o.save();o.globalCompositeOperation='destination-in';o.drawImage(BM.c,0,0,w*s,h*s);
+if(BM.sel){under.width=W;under.height=H;const u=under.getContext('2d');u.drawImage(src,0,0);if(ERA){u.globalCompositeOperation='destination-out';u.drawImage(eraCanvas(),0,0)}
+o.globalCompositeOperation='destination-over';o.drawImage(under,0,0);small.under=under}
+o.restore()}}
 function grab(){const R=turn%2,iw=media.videoWidth||media.width,ih=media.videoHeight||media.height,k=Math.min(1,(media.videoWidth?1920:4096)/Math.max(iw,ih)),W=Math.round((R?ih:iw)*k),H=Math.round((R?iw:ih)*k);
 if(src.width!==W||src.height!==H){src.width=W;src.height=H}
-const c=src.getContext('2d',{willReadFrequently:true});c.save();c.fillStyle='#fff';c.fillRect(0,0,W,H);c.translate(W/2,H/2);c.rotate(turn*Math.PI/2);c.scale($('fh').checked?-1:1,$('fv').checked?-1:1);c.drawImage(media,-iw*k/2,-ih*k/2,iw*k,ih*k);c.restore()}
-function fit(el){media=el;grab();dirty=true}
+const c=src.getContext('2d',{willReadFrequently:true});c.save();c.fillStyle='#fff';c.fillRect(0,0,W,H);c.translate(W/2,H/2);c.rotate(turn*Math.PI/2);c.scale($('fh').checked?-1:1,$('fv').checked?-1:1);c.drawImage(media,-iw*k/2,-ih*k/2,iw*k,ih*k);c.restore();
+const nx={t:turn%4,fh:$('fh').checked?-1:1,fv:$('fv').checked?-1:1,W,H};
+if(XF&&(XF.t!==nx.t||XF.fh!==nx.fh||XF.fv!==nx.fv)){if(SEL)SEL=remap(SEL,XF,nx);if(ERA)ERA=remap(ERA,XF,nx);HIST=[];XF=nx;if(onMask)onMask()}XF=nx}
+function fit(el){media=el;SEL=ERA=XF=null;HIST=[];grab();dirty=true;if(onMask)onMask()}
+const keepOn=()=>{$('keep').checked=true};
+// scegliere o scrivere una palette torna ai colori della palette
+$('colors').addEventListener('input',()=>{$('keep').checked=false});
 async function load(f){if(!f)return;say('');if(video){video.pause();video=null}
-if(f.type.startsWith('video')){const v=document.createElement('video');v.muted=v.loop=v.playsInline=true;v.onloadeddata=()=>{video=v;fit(v,v.videoWidth,v.videoHeight);v.play()};v.onerror=()=>say('Video non leggibile: prova con un MP4 (H.264)');v.src=URL.createObjectURL(f)}
-else try{const b=await createImageBitmap(f);fit(b,b.width,b.height)}catch{say('File non leggibile: usa JPG, PNG o WebP')}}
+if(f.type.startsWith('video')){const v=document.createElement('video');v.muted=v.loop=v.playsInline=true;v.onloadeddata=()=>{video=v;keepOn();fit(v,v.videoWidth,v.videoHeight);v.play()};v.onerror=()=>say('Video non leggibile: prova con un MP4 (H.264)');v.src=URL.createObjectURL(f)}
+else try{const b=await createImageBitmap(f);keepOn();fit(b,b.width,b.height)}catch{say('File non leggibile: usa JPG, PNG o WebP')}}
 $('file').onchange=e=>load(e.target.files[0]);
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();load(e.dataTransfer.files[0])});
 addEventListener('input',()=>dirty=true);
@@ -315,8 +367,8 @@ else{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.down
 say('Salvato: '+name)}catch(e){say(e.code==='declined'?'Salvataggio annullato':'Salvataggio non riuscito, riprova')}}
 $('png').onclick=()=>out.toBlob(b=>save(b,'grana.png'));
 $('svg').onclick=()=>{const w=small.width,h=small.height,d=small.getContext('2d').getImageData(0,0,w,h).data,paths={};
-for(let y=0;y<h;y++)for(let x=0;x<w;){const p=(y*w+x)*4;let n=x+1;while(n<w&&[0,1,2].every(z=>d[(y*w+n)*4+z]===d[p+z]))n++;const col=hex(d.subarray(p,p+3));(paths[col]||=[]).push(`M${x} ${y}h${n-x}v1h${x-n}z`);x=n}
-const body=Object.entries(paths).map(([c,p])=>`<path fill="${c}" d="${p.join('')}"/>`).join('');
+for(let y=0;y<h;y++)for(let x=0;x<w;){const p=(y*w+x)*4;let n=x+1;if(!d[p+3]){x=n;continue}while(n<w&&[0,1,2,3].every(z=>d[(y*w+n)*4+z]===d[p+z]))n++;const col=hex(d.subarray(p,p+3));(paths[col]||=[]).push(`M${x} ${y}h${n-x}v1h${x-n}z`);x=n}
+const body=(small.under?`<image width="${out.width/small.s}" height="${out.height/small.s}" preserveAspectRatio="none" href="${small.under.toDataURL()}"/>`:'')+Object.entries(paths).map(([c,p])=>`<path fill="${c}" d="${p.join('')}"/>`).join('');
 save(new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="${out.width}" height="${out.height}" viewBox="0 0 ${out.width/small.s} ${out.height/small.s}" shape-rendering="crispEdges">${body}</svg>`]),'grana.svg')};
 $('rec').onclick=()=>{if(rec)return rec.stop();if(!window.MediaRecorder||!out.captureStream)return say('Questo browser non registra video');
 if(video){video.currentTime=0;video.play()}else $('anim').checked=true;
@@ -382,11 +434,123 @@ if(window.ResizeObserver)new ResizeObserver(wires).observe(nodes);addEventListen
 $('resetall').onclick=()=>{document.querySelectorAll('aside input[type=range][id]').forEach(r=>set(r.id,r.defaultValue));['inv','fh','fv','keep','anim'].forEach(id=>$(id).checked=false);
 FX.splice(0,FX.length,...FX0);FX.forEach(f=>f.a=0);listFx();
 $('preset').value='Acido';$('preset').onchange();c1.value='#000000';c2.value='#cdf904';applyUI();$('sw').setAttribute('aria-pressed','false');
-LAY.splice(0,LAY.length,{alg:'Floyd Steinberg',op:100,mode:'Normale'});ACT=0;syncAct();drawNodes();turn=0;grab();dirty=true;say('Tutto azzerato')};
+LAY.splice(0,LAY.length,{alg:'Floyd Steinberg',op:100,mode:'Normale'});ACT=0;syncAct();drawNodes();$('keep').checked=media!==demo;$('only').checked=false;$('contig').checked=true;SEL=ERA=null;HIST=[];turn=0;grab();if(onMask)onMask();dirty=true;say('Tutto azzerato')};
 $('wide').onclick=()=>{const on=$('wide').dataset.w!=='1';$('wide').dataset.w=on?'1':'0';root.style.setProperty('--aw',on?Math.min(680,innerWidth-420)+'px':'340px');$('wide').textContent=on?'Riduci pannello':'Allarga pannello'};
 $('grip').addEventListener('pointerdown',e=>{e.preventDefault();const gp=$('grip');gp.classList.add('on');const mv=ev=>root.style.setProperty('--aw',Math.max(300,Math.min(innerWidth-380,innerWidth-ev.clientX-12))+'px'),up=()=>{gp.classList.remove('on');removeEventListener('pointermove',mv);removeEventListener('pointerup',up)};addEventListener('pointermove',mv);addEventListener('pointerup',up)});
 syncAct();drawNodes();
 $('sw').onclick=()=>{[c1.value,c2.value]=[c2.value,c1.value];applyUI();$('sw').setAttribute('aria-pressed',String($('sw').getAttribute('aria-pressed')!=='true'))};
+})();
+</script>
+<script>
+// strumenti di selezione
+(function(){
+const stage=$('stage'),ov=$('ants'),oc=ov.getContext('2d'),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const HINT={wand:'Clicca su un elemento per selezionare i colori simili.',lasso:'Tieni premuto e disegna il contorno a mano libera.',poly:'Clicca punto per punto. Chiudi con doppio clic, Invio o sul primo punto; Esc annulla.',rect:'Trascina per disegnare un rettangolo.',ell:'Trascina per disegnare un’ellisse.'};
+let tool=null,mode='new',edge=[],pts=null,op='new',phase=0,hover=null,drag=null;
+const press=(box,key,v)=>$(box).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[key]===v)));
+function setTool(t){tool=t;pts=drag=hover=null;press('tools','t',t);stage.classList.toggle('sel',!!t);$('toolhint').textContent=t?HINT[t]:'Scegli uno strumento e usalo sull’immagine.';paint()}
+$('tools').onclick=e=>{const t=e.target.dataset.t;if(t)setTool(t===tool?null:t)};
+$('smodes').onclick=e=>{const m=e.target.dataset.m;if(m){mode=m;press('smodes','m',m)}};
+// storico
+const push=()=>{HIST.push([SEL,ERA]);if(HIST.length>12)HIST.shift()};
+function commit(sel,era){push();SEL=sel&&sel.includes(1)?sel:null;ERA=era&&era.includes(1)?era:null;dirty=true;sync()}
+function undo(){if(pts&&tool==='poly'){pts.pop();if(!pts.length)pts=null;return paint()}const h=HIST.pop();if(!h)return;[SEL,ERA]=h;dirty=true;sync()}
+function apply(m,how){const n=m.length;if(how==='new'||(!SEL&&how==='add'))return commit(m,ERA);
+const o=new Uint8Array(n);if(SEL)for(let i=0;i<n;i++)o[i]=how==='add'?SEL[i]|m[i]:how==='sub'?SEL[i]&(m[i]^1):SEL[i]&m[i];commit(o,ERA)}
+const how=e=>e.shiftKey&&e.altKey?'int':e.shiftKey?'add':e.altKey?'sub':mode;
+// coordinate schermo -> pixel dell'immagine
+function at(e){const b=out.getBoundingClientRect();return[(e.clientX-b.left)*src.width/b.width,(e.clientY-b.top)*src.height/b.height]}
+function wand(x,y){const W=src.width,H=src.height;x|=0;y|=0;if(x<0||y<0||x>=W||y>=H)return null;
+const d=src.getContext('2d',{willReadFrequently:true}).getImageData(0,0,W,H).data,m=new Uint8Array(W*H),t=val('tol'),q=(y*W+x)*4,r=d[q],g=d[q+1],b=d[q+2];
+const ok=p=>{p*=4;return Math.abs(d[p]-r)<=t&&Math.abs(d[p+1]-g)<=t&&Math.abs(d[p+2]-b)<=t};
+if(!$('contig').checked){for(let p=0;p<m.length;p++)if(ok(p))m[p]=1}
+else{const st=new Int32Array(W*H);let n=1;st[0]=y*W+x;m[st[0]]=1;while(n){const p=st[--n],X=p%W;
+if(X&&!m[p-1]&&ok(p-1)){m[p-1]=1;st[n++]=p-1}if(X<W-1&&!m[p+1]&&ok(p+1)){m[p+1]=1;st[n++]=p+1}
+if(p>=W&&!m[p-W]&&ok(p-W)){m[p-W]=1;st[n++]=p-W}if(p<m.length-W&&!m[p+W]&&ok(p+W)){m[p+W]=1;st[n++]=p+W}}}
+if(ERA)for(let p=0;p<m.length;p++)if(ERA[p])m[p]=0;return m}
+function trace(c,k,P,kx,ky){c.beginPath();if(k==='rect'||k==='ell'){const[a,b]=[P[0],P[P.length-1]],x=Math.min(a[0],b[0])*kx,y=Math.min(a[1],b[1])*ky,w=Math.abs(a[0]-b[0])*kx,h=Math.abs(a[1]-b[1])*ky;if(k==='rect')c.rect(x,y,w,h);else c.ellipse(x+w/2,y+h/2,w/2,h/2,0,0,Math.PI*2)}else P.forEach((p,i)=>c[i?'lineTo':'moveTo'](p[0]*kx,p[1]*ky))}
+function shape(k,P){const W=src.width,H=src.height,m=new Uint8Array(W*H),X=P.map(p=>p[0]),Y=P.map(p=>p[1]);let x0=W,y0=H,x1=0,y1=0;for(let i=0;i<X.length;i++){x0=Math.min(x0,X[i]);x1=Math.max(x1,X[i]);y0=Math.min(y0,Y[i]);y1=Math.max(y1,Y[i])}
+x0=Math.max(0,Math.floor(x0));y0=Math.max(0,Math.floor(y0));x1=Math.min(W,Math.ceil(x1));y1=Math.min(H,Math.ceil(y1));const w=x1-x0,h=y1-y0;if(w<1||h<1)return m;
+const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.translate(-x0,-y0);trace(x,k,P,1,1);x.fill();
+const d=x.getImageData(0,0,w,h).data;for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(d[(j*w+i)*4+3]>127)m[(j+y0)*W+i+x0]=1;return m}
+function finish(){const P=pts,k=tool;pts=drag=hover=null;const b=out.getBoundingClientRect(),sx=b.width/src.width,X=P.map(p=>p[0]),Y=P.map(p=>p[1]);
+const tiny=P.length<2||(k!=='rect'&&k!=='ell'&&P.length<3)||(X.reduce((a,v)=>Math.max(a,v),-1e9)-X.reduce((a,v)=>Math.min(a,v),1e9))*sx<3&&(Y.reduce((a,v)=>Math.max(a,v),-1e9)-Y.reduce((a,v)=>Math.min(a,v),1e9))*sx<3;
+if(tiny){if(op==='new'&&SEL)commit(null,ERA);else paint();return}apply(shape(k,P),op)}
+stage.addEventListener('pointerdown',e=>{if(!tool||e.button||drag!==null)return;e.preventDefault();if(document.activeElement&&document.activeElement!==document.body)document.activeElement.blur();const p=at(e);
+if(tool==='wand'){const m=wand(...p);if(m)apply(m,how(e));return}
+if(tool==='poly'){if(!pts){op=how(e);pts=[p]}else{const b=out.getBoundingClientRect(),k=b.width/src.width;if(pts.length>2&&Math.hypot(p[0]-pts[0][0],p[1]-pts[0][1])*k<10)return finish();pts.push(p)}return paint()}
+op=how(e);pts=[p];drag=e.pointerId;try{stage.setPointerCapture(drag)}catch{}});
+stage.addEventListener('pointermove',e=>{if(!pts)return;if(tool==='poly'){hover=at(e);return paint()}if(e.pointerId!==drag)return;
+if(tool==='lasso')(e.getCoalescedEvents&&e.getCoalescedEvents().length?e.getCoalescedEvents():[e]).forEach(q=>pts.push(at(q)));else pts[1]=at(e);paint()});
+stage.addEventListener('pointerup',e=>{if(drag!==null&&e.pointerId===drag)finish()});
+stage.addEventListener('pointercancel',e=>{if(e.pointerId===drag){pts=drag=null;paint()}});
+stage.addEventListener('dblclick',()=>{if(tool==='poly'&&pts&&pts.length>2)finish()});
+const all=()=>new Uint8Array(src.width*src.height).fill(1),neg=m=>{const o=new Uint8Array(m.length);for(let i=0;i<o.length;i++)o[i]=m[i]^1;return o};
+const or=(a,b)=>{if(!a)return b;const o=new Uint8Array(b.length);for(let i=0;i<o.length;i++)o[i]=a[i]|b[i];return o};
+const need=()=>{if(SEL)return true;$('selinfo').textContent='Prima seleziona una parte dell’immagine';return false};
+const del=()=>{if(need())commit(SEL,or(ERA,SEL))};
+$('sall').onclick=()=>commit(all(),ERA);$('snone').onclick=()=>{if(SEL)commit(null,ERA)};$('sinv').onclick=()=>commit(SEL?neg(SEL):all(),ERA);$('sundo').onclick=undo;
+$('sdel').onclick=del;$('skeep').onclick=()=>{if(need())commit(SEL,or(ERA,neg(SEL)))};$('srest').onclick=()=>{if(ERA)commit(SEL,null)};
+addEventListener('keydown',e=>{const t=e.target;if(t.matches&&t.matches('input[type=text],select,textarea'))return;const c=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();let hit=true;
+if(c&&k==='z')undo();else if(c&&k==='d')$('snone').onclick();else if(c&&k==='a'&&tool)$('sall').onclick();
+else if(k==='escape'&&pts){pts=drag=hover=null;paint()}else if(k==='enter'&&tool==='poly'&&pts){if(pts.length>2)finish()}
+else if(k==='backspace'&&tool==='poly'&&pts)undo();else if((k==='delete'||k==='backspace')&&SEL)del();else hit=false;if(hit)e.preventDefault()},true);
+// sfondo automatico: BiRefNet lite (MIT, Peng Zheng e altri) eseguito nel browser con ONNX Runtime Web
+const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.27.0/dist/',HF='https://huggingface.co/',NN=1024;
+const M_GPU={url:HF+'runes/birefnet-lite-webgpu/resolve/d553b221039609f1ab170e3c2e651b59f363c98a/birefnet_lite_webgpu_fp16.onnx',size:123224205};
+const M_CPU={url:HF+'CoderViking/birefnet-lite-onnx/resolve/dc06453148f01ef4131f17e9b791345e32e8ee78/birefnet-lite-1024.onnx',size:0};
+let ses=null,local=null;const ai=t=>{$('aimsg').textContent=t};
+// il modello scaricato resta nel browser (IndexedDB)
+const idb=(m,f)=>new Promise((ok,no)=>{const q=indexedDB.open('grana-ia',1);q.onupgradeneeded=()=>q.result.createObjectStore('modelli');q.onerror=()=>no(q.error);q.onsuccess=()=>{const db=q.result,t=db.transaction('modelli',m),x=f(t.objectStore('modelli'));t.oncomplete=()=>{db.close();ok(x.result)};t.onerror=t.onabort=()=>{db.close();no(t.error)}}});
+async function weights(M){if(local)return new Uint8Array(await local.arrayBuffer());
+try{const b=await idb('readonly',o=>o.get(M.url));if(b){ai('Apro il modello…');return new Uint8Array(await b.arrayBuffer())}}catch{}
+let res;try{res=await fetch(M.url)}catch(e){e.net=true;throw e}if(!res.ok)throw Object.assign(new Error('HTTP '+res.status),{net:true});
+const tot=+res.headers.get('content-length')||M.size,parts=[],rd=res.body.getReader();let n=0;
+try{for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;ai('Scarico il modello: '+Math.round(n/1e6)+(tot?' di '+Math.round(tot/1e6):'')+' MB')}}catch(e){e.net=true;throw e}
+if(M.size&&n!==M.size)throw Object.assign(new Error('download incompleto'),{net:true});
+const b=new Blob(parts);try{await idb('readwrite',o=>o.put(b,M.url))}catch{}return new Uint8Array(await b.arrayBuffer())}
+// tutto il calcolo avviene in un worker, così la pagina non si blocca
+function engine(){const code=`let ort,s;onmessage=async e=>{const m=e.data;try{
+if(m.file){try{const x=await import(m.base+m.file);ort=x.default||x}catch(r){postMessage({err:String(r),net:true});return}ort.env.wasm.wasmPaths=m.base;ort.env.wasm.numThreads=1;postMessage({ok:1})}
+else if(m.model){s=await ort.InferenceSession.create(m.model,{executionProviders:[m.ep]});postMessage({ok:1})}
+else{const o=await s.run({[s.inputNames[0]]:new ort.Tensor('float32',m.x,[1,3,m.n,m.n])});const y=Float32Array.from(o[s.outputNames[s.outputNames.length-1]].data);postMessage({ok:1,y},[y.buffer])}}catch(r){postMessage({err:String(r&&r.message||r)})}}`;
+const u=URL.createObjectURL(new Blob([code],{type:'text/javascript'})),w=new Worker(u);return{end(){w.terminate();URL.revokeObjectURL(u)},ask:(m,tr)=>new Promise((ok,no)=>{w.onmessage=e=>e.data.ok?ok(e.data):no(Object.assign(new Error(e.data.err),{net:!!e.data.net}));w.onerror=e=>no(new Error(e.message||'worker'));w.postMessage(m,tr||[])})}}
+const drop=()=>{if(ses){ses.w.end();ses=null}};
+async function open(kind){if(ses&&ses.kind===kind)return ses.w;drop();const gpu=kind==='gpu',w=engine();ses={kind:'',w};
+await w.ask({base:ORT,file:gpu?'ort.webgpu.min.mjs':'ort.wasm.min.mjs'});const b=await weights(gpu?M_GPU:M_CPU);ai('Preparo il modello…');
+await w.ask({model:b,ep:gpu?'webgpu':'wasm'},[b.buffer]);ses.kind=kind;return w}
+async function matte(){const c=document.createElement('canvas');c.width=c.height=NN;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.fillStyle='#fff';x.fillRect(0,0,NN,NN);x.drawImage(src,0,0,NN,NN);
+const d=x.getImageData(0,0,NN,NN).data,n=NN*NN,mean=[.485,.456,.406],sd=[.229,.224,.225];
+let kinds=['cpu'];try{const a=navigator.gpu&&await navigator.gpu.requestAdapter();if(a&&a.features.has('shader-f16'))kinds=['gpu','cpu']}catch{}
+let err;for(const k of kinds){try{const w=await open(k);ai(k==='gpu'?'Cerco il soggetto…':'Cerco il soggetto con il processore: può richiedere qualche minuto…');
+const f=new Float32Array(n*3);for(let i=0;i<n;i++)for(let z=0;z<3;z++)f[z*n+i]=(d[i*4+z]/255-mean[z])/sd[z];
+return(await w.ask({x:f,n:NN},[f.buffer])).y}
+catch(e){console.warn('BiRefNet '+k,e);err=e;drop();if(e.net)break}}throw err}
+// logit > 0 equivale a probabilità > 50%; interpolazione bilineare alla misura dell'immagine
+function toMask(L,W,H){const m=new Uint8Array(W*H);for(let y=0;y<H;y++){const v=Math.max(0,Math.min(NN-1,(y+.5)*NN/H-.5)),y0=v|0,y1=Math.min(NN-1,y0+1),b=v-y0;for(let x=0;x<W;x++){const u=Math.max(0,Math.min(NN-1,(x+.5)*NN/W-.5)),x0=u|0,x1=Math.min(NN-1,x0+1),a=u-x0;
+if((L[y0*NN+x0]*(1-a)+L[y0*NN+x1]*a)*(1-b)+(L[y1*NN+x0]*(1-a)+L[y1*NN+x1]*a)*b>0)m[y*W+x]=1}}return m}
+let busy=false;async function auto(cut){if(busy)return;busy=true;$('aibg').disabled=$('aisel').disabled=true;const M=media,X=XF;
+try{ai('Avvio…');const L=await matte();if(media!==M||XF.t!==X.t||XF.fh!==X.fh||XF.fv!==X.fv){ai('L’immagine è cambiata durante l’analisi: riprova.');return}
+const m=toMask(L,src.width,src.height);if(!m.includes(1)){ai('Nessun soggetto riconosciuto in questa immagine.');return}
+if(cut){commit(null,or(ERA,neg(m)));ai('Sfondo rimosso. Annulla o Ripristina immagine per tornare indietro.')}else{if(ERA)for(let i=0;i<m.length;i++)if(ERA[i])m[i]=0;apply(m,'new');ai('Soggetto selezionato: correggi con Shift e Alt, poi usa Tieni solo la selezione.')}$('aiman').hidden=true}
+catch(e){if(e&&e.net){ai('Download del modello non riuscito: controlla la connessione e riprova, oppure ');const a=document.createElement('a');a.href=M_CPU.url;a.target='_blank';a.rel='noopener';a.textContent='scaricalo qui (200 MB)';$('aimsg').append(a,' e caricalo sotto.');$('aiman').hidden=false}
+else ai('Il modello non è riuscito a funzionare su questo computer: forse manca memoria. Chiudi altre schede e riprova.')}
+finally{busy=false;$('aibg').disabled=$('aisel').disabled=false}}
+$('aibg').onclick=()=>auto(true);$('aisel').onclick=()=>auto(false);
+$('aifile').onchange=e=>{local=e.target.files[0]||null;drop();if(local)ai('Modello pronto: ora premi Rimuovi sfondo.')};
+// contorno animato
+function place(){const w=Math.max(1,Math.round(out.offsetWidth)),h=Math.max(1,Math.round(out.offsetHeight));if(ov.width!==w||ov.height!==h){ov.width=w;ov.height=h}ov.style.cssText=`left:${out.offsetLeft}px;top:${out.offsetTop}px;width:${w}px;height:${h}px`}
+function edges(){edge=[];if(!SEL)return;const w=ov.width,h=ov.height,W=src.width,H=src.height,g=new Uint8Array(w*h);if(SEL.length!==W*H)return;
+for(let y=0;y<h;y++){const Y=((y+.5)*H/h|0)*W;for(let x=0;x<w;x++)g[y*w+x]=SEL[Y+((x+.5)*W/w|0)]}
+for(let y=0;y<h;y++)for(let x=0;x<w;x++){const p=y*w+x;if(g[p]&&(!x||!y||x===w-1||y===h-1||!g[p-1]||!g[p+1]||!g[p-w]||!g[p+w]))edge.push(p)}}
+function paint(){const w=ov.width,h=ov.height;oc.clearRect(0,0,w,h);if(edge.length){const I=oc.createImageData(w,h),d=I.data;for(const p of edge){const v=((p%w+(p/w|0)+phase)>>2)&1?255:0,q=p*4;d[q]=d[q+1]=d[q+2]=v;d[q+3]=255}oc.putImageData(I,0,0)}
+if(pts){const P=hover&&tool==='poly'?[...pts,hover]:pts,kx=w/src.width,ky=h/src.height;trace(oc,tool,P,kx,ky);oc.setLineDash([]);oc.lineWidth=3;oc.strokeStyle='#fff';oc.stroke();oc.lineWidth=1;oc.strokeStyle='#000';oc.stroke();
+if(tool==='poly'){oc.fillStyle='#fff';oc.strokeStyle='#000';const[x,y]=pts[0];oc.beginPath();oc.arc(x*kx,y*ky,4,0,7);oc.fill();oc.stroke()}}}
+function sync(){place();edges();paint();let n=0;if(SEL)for(let i=0;i<SEL.length;i++)n+=SEL[i];const pc=SEL?n/SEL.length*100:0;$('selinfo').textContent=SEL?'Selezionato: '+(pc<1?'meno dell’1':Math.round(pc))+'% dell’immagine':'Nessuna selezione'}
+onMask=()=>{pts=drag=hover=null;requestAnimationFrame(()=>requestAnimationFrame(sync))};
+if(window.ResizeObserver){const ro=new ResizeObserver(()=>{place();edges();paint()});ro.observe(out);ro.observe(stage)}
+if(!calm)setInterval(()=>{if(edge.length&&!document.hidden){phase=(phase+7)%8;paint()}},110);
+sync();
 })();
 </script>
 </body>
