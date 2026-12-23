@@ -286,10 +286,14 @@ const bl=val('blur'),sp=val('sharp')/100,nz=val('noise');
 if(bl)buf=blur(buf,w,h,bl);
 if(sp){const B2=blur(buf,w,h,1);for(let i=0;i<buf.length;i++)if(i%4<3)buf[i]+=sp*(buf[i]-B2[i])}
 if(nz)for(let i=0;i<buf.length;i+=4){const n=(hash(i/4,($('anim').checked?frame:0)+9)-.5)*nz*2;buf[i]+=n;buf[i+1]+=n;buf[i+2]+=n}
-const rs=LAY.map(l=>dith(l.alg,Float32Array.from(buf),w,h,new Uint8ClampedArray(d.length)));
-const mixc={Normale:(a,b)=>b,Moltiplica:(a,b)=>a*b/255,Schermo:(a,b)=>255-(255-a)*(255-b)/255,Differenza:(a,b)=>Math.abs(a-b)};
-d.set(rs[0]);
-for(let i=1;i<rs.length;i++){const op=LAY[i].op/100,f=mixc[LAY[i].mode],r2=rs[i];for(let p=0;p<d.length;p+=4)for(let z=0;z<3;z++)d[p+z]+=(f(d[p+z],r2[p+z])-d[p+z])*op}
+// catena: ogni nodo riceve l'immagine già ditherata dal nodo precedente, ci riporta sopra i toni dell'immagine e la dithera di nuovo
+const mixc={Normale:(a,b)=>a+(b-a)*.45,Moltiplica:(a,b)=>a*b/255,Schermo:(a,b)=>255-(255-a)*(255-b)/255,Differenza:(a,b)=>Math.abs(a-b)};
+let prev=dith(LAY[0].alg,Float32Array.from(buf),w,h,new Uint8ClampedArray(d.length));
+for(let i=1;i<LAY.length;i++){const op=LAY[i].op/100,f=mixc[LAY[i].mode];if(!op)continue;const nb=new Float32Array(d.length);for(let p=0;p<d.length;p+=4)for(let z=0;z<3;z++){const a=prev[p+z];nb[p+z]=a+(f(a,cl(buf[p+z]))-a)*op}
+// stesso algoritmo già usato più su: trama specchiata, altrimenti ricadrebbe identica sulla precedente
+const rip=LAY.slice(0,i).filter(l=>l.op&&l.alg===LAY[i].alg).length,mir=a=>{if(!(rip&3))return a;const m=new a.constructor(a.length);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const p=(y*w+x)*4,q=((rip&2?h-1-y:y)*w+(rip&1?w-1-x:x))*4;for(let z=0;z<4;z++)m[q+z]=a[p+z]}return m};
+prev=mir(dith(LAY[i].alg,mir(nb),w,h,new Uint8ClampedArray(d.length)))}
+d.set(prev);
 for(let p=3;p<d.length;p+=4)d[p]=255;
 sx.putImageData(img,0,0);
 const W=src.width,H=src.height;if(out.width!==W||out.height!==H){out.width=W;out.height=H}
@@ -357,7 +361,7 @@ const nodes=$('nodes'),MODES=['Normale','Moltiplica','Schermo','Differenza'],FX0
 function wires(){const svg=nodes.querySelector('svg'),R=nodes.getBoundingClientRect();if(!svg||!R.width)return;const els=[...nodes.children].filter(e=>e.tagName!=='svg'),ctr=el=>{const r=el.getBoundingClientRect();return[r.left+r.width/2-R.left,r.top+r.height/2-R.top]};let p='';
 for(let k=0;k<els.length-1;k++){const a=els[k].querySelector('.sk.out'),b=els[k+1].querySelector('.sk.in');if(!a||!b)continue;const[x1,y1]=ctr(a),[x2,y2]=ctr(b);p+=`<path d="M${x1} ${y1}C${x1+60} ${y1},${x2-60} ${y2},${x2} ${y2}"/>`}svg.innerHTML=p}
 function drawNodes(){nodes.replaceChildren();nodes.append(document.createElementNS('http://www.w3.org/2000/svg','svg'),mk('div','gio','Immagine<i class="sk out"></i>'));
-LAY.forEach((l,i)=>{const n=mk('div','node'+(i===ACT?' active':'')+(i?'':' base'),`<i class="sk in"></i><i class="sk out"></i><div class="nh"><span class="nn">${i+1}</span><span>Dithering</span>${LAY.length>1?'<button class="nx" type="button" aria-label="Rimuovi">×</button>':''}</div><div class="nb"><div class="na"></div><div class="nf"><label>Opacità<input type="range" min="0" max="100" value="${l.op}" data-u="%"></label><label>Fusione<select class="nm">${MODES.map(m=>`<option${m===l.mode?' selected':''}>${m}</option>`).join('')}</select></label></div></div>`);
+LAY.forEach((l,i)=>{const n=mk('div','node'+(i===ACT?' active':'')+(i?'':' base'),`<i class="sk in"></i><i class="sk out"></i><div class="nh"><span class="nn">${i+1}</span><span>Dithering</span>${LAY.length>1?'<button class="nx" type="button" aria-label="Rimuovi">×</button>':''}</div><div class="nb"><div class="na"></div><div class="nf"><label>Quantità<input type="range" min="0" max="100" value="${l.op}" data-u="%"></label><label>Fusione<select class="nm">${MODES.map(m=>`<option${m===l.mode?' selected':''}>${m}</option>`).join('')}</select></label></div></div>`);
 n.dataset.i=i;n.querySelector('.na').textContent=l.alg;
 const r=n.querySelector('input');num(r);r.addEventListener('input',()=>{l.op=+r.value;dirty=true});
 n.querySelector('.nm').onchange=e=>{l.mode=e.target.value;dirty=true};
